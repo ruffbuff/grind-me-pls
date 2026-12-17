@@ -26,4 +26,11 @@ for(const [i,row] of batch.entries()){
 }
 const single=calculate(input.replace('nodes=""','nodes="4739"'));
 assert.deepEqual(batch[0],single);
-console.log("PoB fixture, delta, 12-route isolation and standalone parity passed");
+const combos=["4739","44871","4739,44871","44871,4739"];
+const fast=calculate("ROUTES "+combos.join(";")+"\n"+input);
+const exact=calculate("PATHS "+combos.join(";")+"\n"+input);
+assert.deepEqual(fast,exact);
+assert.deepEqual(fast[2],fast[3]);
+assert.equal(fast[2].EnergyShield,10);
+assert.equal(fast[2].CombinedDPS,46.76);
+console.log("PoB standalone, batch, combined branches and node override parity passed");

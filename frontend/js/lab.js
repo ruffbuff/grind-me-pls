@@ -10,25 +10,27 @@ lab.innerHTML=`<div class="row"><h2>Проверить улучшение</h2><b
 <label class="inl"><input type="checkbox" id="labPrice">Запросить цену на рынке GGG</label></div>
 <div id="labTree" hidden>
 <div class="row"><label>Очки<select id="labBudget"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-<label>Поиск<select id="labScope"><option value="0">Все пути</option><option value="24">Первые 24</option><option value="60">Первые 60</option></select></label></div>
+<label>Поиск<select id="labScope"><option value="0">Все найденные</option><option value="24">Первые 24</option><option value="60">Первые 60</option></select></label></div>
+<div class="row"><label>Ветки<select id="labWidth"><option value="1">Одна</option><option value="2" selected>До двух</option><option value="3">До трёх</option></select></label>
+<label>Новые атрибуты<select id="labAttr"><option value="">Как в PoB</option><option value="str">Сила</option><option value="dex">Ловкость</option><option value="int">Интеллект</option></select></label></div>
 <label>Цель<select id="labMetric"></select></label>
 <label>Сортировка<select id="labOrder"><option value="total">Общий прирост</option><option value="point">Прирост за очко</option></select></label>
 <fieldset><legend>Не снижать</legend>
 <label class="inl"><input type="checkbox" id="guardDps">DPS</label>
 <label class="inl"><input type="checkbox" id="guardHit">Макс. физ. удар</label>
 <label class="inl"><input type="checkbox" id="guardRes">Сопротивления</label></fieldset>
-<small>Один кратчайший путь к каждому доступному узлу основной ветки. Проходные узлы входят в бюджет.</small>
+<label class="inl">Мин. щит <input id="minShield" type="number" min="0" max="999999" placeholder="Без порога"></label><small>Общие узлы стоят одно очко. Используются кратчайшие пути, до 1 800 вариантов.</small>
 <progress id="routeProgress" hidden></progress></div>
 <div class="row"><button id="labRun" class="primary">Сравнить</button><button id="labStop" hidden>Остановить</button></div>
 <small id="labStatus" role="status"></small></section>
-<section><label id="routeChoice" hidden>Результаты<select id="routePick"></select></label><canvas id="labCanvas" width="1080" height="800" hidden></canvas>
+<section><label id="routeChoice" hidden>Результаты<select id="routePick"></select></label><div id="branchDetails" hidden></div><canvas id="labCanvas" width="1080" height="800" hidden></canvas>
 <div id="labExplain">Используется текущий билд, включая правки. У всех камней один уровень и качество 0%. Проверьте класс, уровень персонажа и активный комплект. Оригинальный XML PoB не меняется.</div>
-<div id="labActions" hidden><button id="labPNG">Сохранить PNG</button> <button id="labAsk">Обсудить с агентом</button> <button id="labApply" class="primary">Применить путь</button></div></section></div>`;
+<button id="cheaper" hidden></button><div id="labActions" hidden><button id="labPNG">Сохранить PNG</button> <button id="labAsk">Обсудить с агентом</button> <button id="labApply" class="primary">Применить путь</button></div></section></div>`;
 document.body.append(lab);
 for(const [key,name] of Object.entries(routeMetrics))$("#labMetric").add(new Option(name,key));
 let labSeq=0,baseCache=null;
 function resetLab(){
- labSeq++;$("#routeProgress").hidden=$("#routeChoice").hidden=true;$("#labCanvas").hidden=$("#labActions").hidden=$("#labStop").hidden=true;
+ labSeq++;$("#cheaper").hidden=true;$("#branchDetails").hidden=true;$("#routeProgress").hidden=$("#routeChoice").hidden=true;$("#labCanvas").hidden=$("#labActions").hidden=$("#labStop").hidden=true;
  $("#labRun").disabled=false;$("#labStatus").textContent="";
  $("#labExplain").textContent="Текущий билд · уровень "+(B().level||1)+" · комплект "+wsOf(B())+" · качество камней 0%. Исходный XML PoB не используется. Расчёт учитывает только распознанные эффекты.";
  $("#labTree").hidden=$("#labType").value!=="tree";$("#labGear").hidden=!$("#labTree").hidden;
@@ -54,7 +56,7 @@ function passivePaths(b,budget){
    if(seen.has(id)||TREE.nodes[id]?.a||!TREE.nodes[id])continue;
    seen.add(id);next.push(id);
    const out=CORE.allocationOutcome(DATAX,start,cur,+id,0,graph);
-   if(!out?.add?.length||out.add.length>budget||out.remove?.length)continue;
+   if(out?.promote?.length||!out?.add?.length||out.add.length>budget||out.remove?.length)continue;
    const path=out.add.map(String);
    if(path.some(x=>allocated.has(x)||!TREE.nodes[x]||TREE.nodes[x].a||TREE.nodes[x].k==="classStart"))continue;
    if(countTree([...allocated,...path],t.cls,t.asc,t.ws).base<=limit)paths.push(path);
@@ -104,6 +106,7 @@ $("#labPNG").onclick=async()=>{
 };
 $("#labRun").onclick=async()=>{
  resetLab();const seq=labSeq,b=structuredClone(B()),stamp=JSON.stringify(b),tree=!$("#labTree").hidden;
+ const attr=$("#labAttr").value,width=+$("#labWidth").value;
  const target=$("#labTarget").value,skill=+$("#labSkill").value,level=+$("#labLevel").value;
  const status=$("#labStatus"),slot=$("#labSlot").value,text=$("#labItem").value.trim();
  const active=()=>seq===labSeq&&lab.open;
@@ -111,11 +114,16 @@ $("#labRun").onclick=async()=>{
  async function calc(copy,paths){
   check();const input=pobInput(copy,skill,level);
   if(input.missing.length)throw Error("Неполные данные предметов · "+input.missing.join(", "));
-  const xml=input.xml.replace("</PathOfBuilding2>",'<Config activeConfigSet="1"><ConfigSet id="1"><Input name="enemyIsBoss" string="'+target+'"/></ConfigSet></Config></PathOfBuilding2>');
-  const payload=paths?"PATHS "+paths.map(p=>p.join()).join(";")+"\n"+xml:xml;
+  let xml=input.xml.replace("</PathOfBuilding2>",'<Config activeConfigSet="1"><ConfigSet id="1"><Input name="enemyIsBoss" string="'+target+'"/></ConfigSet></Config></PathOfBuilding2>');
+  if(paths&&attr){
+   const ids=routeAttr([...new Set(paths.flat())],attr);
+   if(ids.length)xml=xml.replace(attr+'Nodes="',attr+'Nodes="'+ids.join(",")+',');
+  }
+  const payload=paths?"ROUTES "+paths.map(p=>p.join()).join(";")+"\n"+xml:xml;
   const raw=await invoke("calculate_pob",{xml:payload});check();
-  if(paths&&(!Array.isArray(raw)||raw.length!==paths.length))throw Error("Для поиска нужна папка engine из версии 0.7.0.");
+  if(paths&&(!Array.isArray(raw)||raw.length!==paths.length))throw Error("Для поиска нужна папка engine из версии 0.8.0.");
   for(const r of paths?raw:[raw]){
+  if(paths&&r.invalid)continue;
   if(r.target!==target||r.items!==input.items||r.unparsed!==0)throw Error("Проверьте папку engine, предметы и моды. PoB не подтвердил все данные.");
   if((!Number.isFinite(r.CombinedDPS)||r.skill==="Punch"||!r.skill)&&!paths)throw Error("Не удалось подтвердить DPS умения.");
   }
@@ -129,7 +137,8 @@ $("#labRun").onclick=async()=>{
   routeReport=null;let ranking,item,paths,caption,price="Цена не запрашивалась",path,after;
   if(tree){
    if(!TREE||GEM_VAR>=0)throw Error("Откройте текущее дерево и выберите класс.");
-   paths=passivePaths(b,+$("#labBudget").value);
+   if(!$("#minShield").checkValidity())throw Error("Проверьте порог щита");
+   paths=routePlan(b,+$("#labBudget").value,width);
    if(!paths.length)throw Error("Нет доступных путей. Проверьте класс и лимит очков.");
   }else{
    item=parseItem(text);
@@ -141,7 +150,7 @@ $("#labRun").onclick=async()=>{
   const before=tree&&baseCache?.key===baseKey?baseCache.value:await calc(b);
   if(tree)baseCache={key:baseKey,value:before};
   if(tree){
-   const key=baseKey;
+   const key=baseKey+":"+attr;
    ranking=await optimizeRoutes(paths,calc,b,check,status,before,key);
    price=ranking.coverage;
   }else{
@@ -165,19 +174,26 @@ $("#labRun").onclick=async()=>{
    if(ranking){
     const row=ranking.rows[index],metric=ranking.metric;
     $("#routePick").title=row.path.map(id=>"№ "+id+" · "+routeNode(id)+"\n"+TREE.nodes[id].st).join("\n");
-    after=row.r;path=row.path;caption=path.map(routeNode).join(" → ");
+    after=row.r;path=row.path;caption=branchLabel(path);routeBreakdown(path);
     summary=routeMetrics[metric]+" "+labFmt(before[metric])+" → "+labFmt(after[metric])+" · +"+labFmt(row.gain/path.length)+" за очко";
-    price=summary+" · "+ranking.coverage;
-    routeReport={stamp,data:{skill:before.skill,settings,metric,guards:ranking.guards,perPoint:ranking.perPoint,checked:ranking.count,available:ranking.total,excluded:ranking.excluded,before:routeStats(before),scope:ranking.coverage,improvements:ranking.rows.length,selected:routeSummary(row),alternatives:ranking.rows.filter(x=>x!==row).slice(0,3).map(routeSummary)}};
+    price=path.length+" очк. · "+summary+" · "+ranking.coverage;
+    const cheaper=cheaperRoute(ranking,row),btn=$("#cheaper");
+    btn.hidden=!cheaper;
+    if(cheaper){
+     btn.textContent="Сэкономить "+(path.length-cheaper.path.length)+" очк. · сравнить";
+     btn.title="Цель, DPS, здоровье, щит, физический удар и сопротивления не ниже. Другие эффекты могут отличаться.";
+     btn.onclick=()=>{const pick=$("#routePick");pick.selectedIndex=ranking.rows.indexOf(cheaper);pick.onchange()};
+    }
+    routeReport={stamp,data:{skill:before.skill,settings,metric,maxBranches:width,attribute:attr,minShield:ranking.minShield,truncated:ranking.truncated,multiBranchChecked:ranking.multi,guards:ranking.guards,perPoint:ranking.perPoint,checked:ranking.count,available:ranking.total,excluded:ranking.excluded,before:routeStats(before),scope:ranking.coverage,improvements:ranking.rows.length,cheaper:cheaper?routeSummary(cheaper):null,selected:routeSummary(row),alternatives:ranking.rows.filter(x=>x!==row).slice(0,3).map(routeSummary)}};
    }
-   report=drawLab(before,after,caption,settings,price,icon);
+   report=drawLab(before,after,caption,settings+(tree&&routeAttr(path,attr).length?" · "+$("#labAttr").selectedOptions[0].text:""),price,icon);
    $("#labActions").hidden=false;$("#labApply").hidden=!tree;
-   $("#labExplain").textContent=tree?caption+" · "+path.length+" очк. · "+summary:"Сравнение без изменения билда. Проверьте условия и требования предмета в игре.";
+   $("#labExplain").textContent=tree?(branchesOf(path).length>1?branchesOf(path).length+" ветки":caption)+" · "+path.length+" очк. · "+summary:"Сравнение без изменения билда. Проверьте условия и требования предмета в игре.";
    status.textContent=ranking?ranking.details:"Расчёт завершён";
   }
   if(ranking){
    const pick=$("#routePick");$("#routeChoice").hidden=false;
-   pick.replaceChildren(...ranking.rows.map((row,i)=>new Option((i+1)+". "+routeNode(row.path.at(-1))+" № "+row.path.at(-1)+" · "+row.path.length+" очк. · +"+labFmt(row.gain)+" "+routeMetrics[ranking.metric]+(ranking.perPoint?" · "+labFmt(row.score)+" за очко":""),i)));
+   pick.replaceChildren(...ranking.rows.map((row,i)=>new Option((i+1)+". "+(branchesOf(row.path).length===1?routeNode(row.path.at(-1))+" № "+row.path.at(-1):branchesOf(row.path).length+" ветки · "+branchLabel(row.path))+" · "+row.path.length+" очк. · +"+labFmt(row.gain)+" "+routeMetrics[ranking.metric]+(ranking.perPoint?" · "+labFmt(row.score)+" за очко":""),i)));
    pick.onchange=()=>show(+pick.value);
   }
   show(0);
@@ -188,7 +204,7 @@ $("#labRun").onclick=async()=>{
   };
   $("#labApply").onclick=()=>{
    if(!tree||JSON.stringify(B())!==stamp||GEM_VAR>=0)return resetLab();
-   lab.close();setView("build");setTab("tree");pushHist();path.forEach(id=>allocSet.add(id));commitTree();fitTo(path.at(-1),4000);
+   lab.close();setView("build");setTab("tree");pushHist();path.forEach(id=>allocSet.add(id));for(const id of routeAttr(path,attr))(B().tree.attr??={})[id]=attr;commitTree();fitTo(path.at(-1),4000);
   };
  }catch(e){if(active())status.textContent=String(e.message||e)}
  finally{if(active()){$("#labRun").disabled=false;$("#labStop").hidden=true}}

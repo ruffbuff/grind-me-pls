@@ -35,3 +35,22 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #routeChoice{min-width:0}
 #routePick{font-weight:600;color:var(--gold)}
 #labStatus{overflow-wrap:anywhere}
+
+#branchDetails{margin:0 0 8px;display:grid;gap:4px}
+.routeLine{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px}
+.routeLine b{color:var(--gold)}
+.routeChip{background:var(--bg);padding:3px 6px;border-radius:4px}
+.routeChip.shared{color:var(--dim);border:1px dashed var(--line)}
+#labTree #minShield{width:105px}
+#labTree .inl:has(#minShield){margin:7px 0}
+#upgradeLab .labGrid label:not(.inl){margin-bottom:6px;gap:3px}
+
+#upgradeLab #labCanvas{max-height:clamp(260px,calc(93dvh - 344px),540px);object-fit:contain;background:#101521}
+#upgradeLab #cheaper{margin-bottom:5px;color:var(--gold)}
+#upgradeLab .labGrid{gap:14px;margin-top:8px}
+#upgradeLab{padding:14px}
+#upgradeLab #labTree fieldset{margin-bottom:4px;padding:4px 8px}
+#upgradeLab #labTree .inl:has(#minShield){margin:3px 0}
+#upgradeLab #labExplain{margin:5px 0}
+#upgradeLab #labRun{margin:5px 0}
+#upgradeLab #labStatus{font-size:12px}

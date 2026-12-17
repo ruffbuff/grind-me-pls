@@ -7,7 +7,7 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
  await page.evaluate(async()=>{
   const b=blank("QA Witch");b.level=70;b.gems="Ice Nova";b.tree.cls=CLS_JSON.find(x=>x.name==="Witch").id;
   addBuild(b);await loadItemData();setTab("tree");setView("tools");selectTool("pob");$("#labOpen").click();
-  $("#labLevel").value="14";$("#labType").value="tree";$("#labBudget").value="6";$("#labScope").value="24";
+  $("#labWidth").value="1";$("#labLevel").value="14";$("#labType").value="tree";$("#labBudget").value="6";$("#labScope").value="24";
   resetLab();$("#labRun").click();
  });
  async function result(){

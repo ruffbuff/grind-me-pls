@@ -40,6 +40,14 @@ if(!desktop){
   const safe=routeRank(before,rows,'CombinedDPS',['Life'],false);
   check(safe.rows.length===1&&safe.excluded.invalid===1&&safe.excluded.loss===1,'safety filters');
   check(routeRank(before,rows,'Life',[],false).excluded.flat===1,'no improvement');
+  const singles=[['1'],['1','2'],['1','3'],['4'],['5']];
+  const plans=combinePaths(singles,3,3);
+  check(plans.some(p=>routeKey(p)==='1,2,3'&&branchesOf(p).length===2),'shared prefix');
+  check(plans.some(p=>routeKey(p)==='1,4,5'&&branchesOf(p).length===3),'three branches');
+  check(plans.every(p=>p.length<=3)&&new Set(plans.map(routeKey)).size===plans.length,'dedup and budget');
+  check(!combinePaths(singles,2,2).some(p=>routeKey(p)==='1,2,3'),'budget excludes fork');
+  check(combinePaths(singles,3,3,()=>false).length===singles.length,'reject invalid connections');
+  check(combinePaths(singles,3,3,()=>true,6).truncated,'explicit cap');
   const summary=marketSummary({prices:[{currency:'divine',amount:99},{currency:'chaos',amount:3},{currency:'chaos',amount:1}]});
   check(summary.median===2&&summary.currency==='chaos'&&!marketSummary({prices:[]}),"currency isolation");
   check(pickItems(['Flask','Charm'].map(item_class=>({item_class,name:item_class,visual_identity:{dds_file:'x'}})),true).length===2,'flask and charm catalogue');
