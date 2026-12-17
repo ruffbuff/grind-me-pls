@@ -71,7 +71,7 @@ function saveNow(){clearTimeout(SAVE_T);SAVE_T=null;if(STORE_LOCKED)return;const
 // Flush a pending save when the window is hidden or closed
 addEventListener("visibilitychange",()=>{if(document.hidden&&SAVE_T)saveNow()});
 addEventListener("beforeunload",()=>{if(SAVE_T)saveNow()});
-function saveSettings(){const v={provider:SET.provider,model:SET.model,models:SET.models,remember:SET.remember,theme:SET.theme,uiZoom:SET.uiZoom,nodeScale:SET.nodeScale,league:SET.league||""};
+function saveSettings(){const v={provider:SET.provider,model:SET.model,models:SET.models,remember:SET.remember,theme:SET.theme,uiZoom:SET.uiZoom,nodeScale:SET.nodeScale,league:SET.league||"",modelBy:SET.modelBy||{}};
  if(TAURI)invoke("store_write",{name:"settings",data:JSON.stringify(v)}).catch(()=>{});else localStorage.setItem("poe2h_settings",JSON.stringify(v))}
 async function loadState(){let raw=null,readErr=null;try{raw=TAURI?await invoke("store_read",{name:"builds"}):localStorage.getItem("poe2h")}catch(e){readErr=e}
  let p=null,parseErr=null;try{p=raw?JSON.parse(raw):null}catch(e){parseErr=e}
@@ -88,13 +88,13 @@ async function loadSettings(){try{const raw=TAURI?await invoke("store_read",{nam
 const pickItems=(o,unique)=>Object.values(o).filter(v=>v.name&&GEAR.has(v.item_class)&&v.visual_identity?.dds_file&&v.release_state!=="unreleased").map(v=>({name:v.name,unique,cls:v.item_class,img:IMG+v.visual_identity.dds_file+"?format=png"}));
 function applyRepoe(r){DB=r.items;GEMS=r.gems;GEMMAP=new Map(GEMS.map(g=>[g.name.toLowerCase(),g]));if(r.mods)MODS=r.mods;if(r.bases)BASES=r.bases;if(typeof indexBP==="function")indexBP()}
 function compactMods(raw){return Object.entries(raw).filter(([k,v])=>v.domain==="item"&&(v.generation_type==="prefix"||v.generation_type==="suffix"))
- .map(([k,v])=>({id:k,name:v.name||"",gen:v.generation_type,rl:v.required_level||0,sw:(v.spawn_weights||[]).map(x=>[x.tag,x.weight]),text:(v.text||"").replace(/\[([^\]|]+)\|?([^\]]*)\]/g,(_,a,b)=>b||a)}))}
+ .map(([k,v])=>({id:k,name:v.name||"",gen:v.generation_type,grp:(v.groups&&v.groups[0])||v.type||k,rl:v.required_level||0,sw:(v.spawn_weights||[]).map(x=>[x.tag,x.weight]),text:(v.text||"").replace(/\[([^\]|]+)\|?([^\]]*)\]/g,(_,a,b)=>b||a)}))}
 function compactBases(b){return Object.values(b).filter(v=>v.name&&GEAR.has(v.item_class)&&v.release_state!=="unreleased").map(v=>({name:v.name,cls:v.item_class,tags:v.tags||[],dl:v.drop_level||0}))}
 async function loadCached(){try{const r=await DS.get("repoe");if(r&&r.items)applyRepoe(r);MAN=(await DS.get("manifest"))||{}}catch(e){console.warn("cache",e);MAN={}}}
 async function refreshData(force){
  flash("Проверяю данные…");const errs=[];let changed=false;
  try{let rv=null;try{const h=await timeout(fetch(DATA+"base_items.min.json",{method:"HEAD"}),8000);rv=h.ok?h.headers.get("last-modified"):null}catch(e){}
-  if(force||!DB.length||!MODS.length||!GEMS.some(g=>g.seg)||!MAN.repoe||(rv&&MAN.repoe.version!==rv)){
+  if(force||!DB.length||!MODS.length||!MODS[0].grp||!GEMS.some(g=>g.seg)||!MAN.repoe||(rv&&MAN.repoe.version!==rv)){
    const [u,b,g]=await Promise.all([fetchJSON("uniques"),fetchJSON("base_items"),fetchJSON("skill_gems")]);
    const supName={};Object.values(g).forEach(x=>{if(x.base_item?.id&&x.base_item?.display_name)supName[x.base_item.id]=x.base_item.display_name});
    const MODSRAW=await fetchJSON("mods");

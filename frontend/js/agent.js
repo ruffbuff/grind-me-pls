@@ -6,7 +6,7 @@ async function loadAgentKnowledge(){const parts=await Promise.all(AK_FILES.map(f
 function system(){return `Ты помощник по Path of Exile 2 внутри приложения PoE2 Helper. Общайся естественно и по-человечески. На приветствие и простые реплики отвечай коротко, без пересказа чего-либо о билдах и приложении.
 Про механики (что именно даёт атрибут, как работает эффект) не утверждай без проверки: ищи через web_search или прямо скажи, что не проверял. Для советов (куда вложить очки, что усилит билд, какой буст дать) сначала посмотри билд: build_summary, затем suggest_tree_nodes с нужной целью. Объясни выбор простыми словами: что даёт узел, почему подходит к этому билду и заметкам. Не выдумывай узлы, которых нет в результатах. Данные открытого билда приходят в сообщении отдельным блоком, только когда пользователь спрашивает о своём билде. Тогда опирайся на него. Без такого запроса о билде не упоминай.
 Для точных чисел (урон, цены, шансы, очки) вызывай инструменты, не считай в уме. Факты о патчах и модах ищи в вебе: сначала официальные патчноуты, затем вики. Если данные устарели или их нет, так и скажи. Не предлагай ботов и автоматизацию торговли.
-Версия игры: 1.0.0b, лига ${LEAGUE}. Сегодня ${new Date().toLocaleDateString("ru")}.
+Данные игры в приложении: патч ${TREE_VER?TREE_VER.patch:"неизвестен"}, лига ${league()}. Сегодня ${new Date().toLocaleDateString("ru")}.
 Отвечай на языке пользователя простым текстом без Markdown. Названия предметов и умений оставляй на английском.${AKNOW?"\n\nБаза знаний приложения (сводки, не исчерпывающие; для важного проверь через инструменты или web_search):\n"+AKNOW:""}`}
 function vis2(id,asc){const n=TREE.nodes[id];return !!n&&(!n.a||n.a===asc)}
 const TOOLS=[
@@ -20,11 +20,12 @@ const TOOLS=[
     .map(([id,n])=>({id,name:n.n,kind:n.k,stats:n.st,allocated:b.tree.nodes.includes(id)}))}},
  {name:"get_prices",description:"Цены валют с poe.ninja за текущую лигу, в основной валюте. query необязателен.",params:{query:{type:"string"}},required:[],
   run:async({query})=>{const d=await loadPrices(false);return{primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,volume:Math.round(l.volume)}))}}},
- {name:"search_mods",description:"Моды для основы и уровня предмета с шансами выпадения (веса RePoE). gen: prefix или suffix, необязательно.",params:{base:{type:"string"},ilvl:{type:"number"},gen:{type:"string"}},required:["base","ilvl"],
+ {name:"search_mods",description:"Семейства модов, которые могут выпасть на основе при данном уровне предмета: лучший доступный тир, число тиров. Настоящие веса модов PoE2 скрыты, поэтому точных шансов нет: estimate_pct — грубая оценка при равных весах семейств. gen: prefix или suffix, необязательно.",params:{base:{type:"string"},ilvl:{type:"number"},gen:{type:"string"}},required:["base","ilvl"],
   run:({base,ilvl,gen})=>{const b=baseByName(base)||BASES.find(x=>x.name.toLowerCase().includes(String(base).toLowerCase()));if(!b)return{error:"база не найдена"};
    if(!MODS.length)return{error:"моды ещё не загружены"};
    const gens=gen?[gen]:["prefix","suffix"];
-   return{base:b.name,pools:Object.fromEntries(gens.map(g=>[g,craftPool(b,+ilvl,g).slice(0,25).map(x=>({mod:x.m.text,required_level:x.m.rl,chance_pct:+(x.p*100).toFixed(2)}))]))}}},
+   return{base:b.name,tags:b.tags,weights_note:"Real PoE2 spawn weights are not public; estimate_pct assumes equal family weights and is only a rough guide.",
+    pools:Object.fromEntries(gens.map(g=>{const fams=craftFamilies(b,+ilvl,g);return[g,{families:fams.length,list:fams.map(f=>({best_tier:f.top.text,best_tier_level:f.top.rl,tiers_available:f.avail.length,tiers_total:f.total,estimate_pct:+(f.p*100).toFixed(1)}))}]}))}}},
  {name:"parse_item",description:"Разбор текста предмета, скопированного в игре (Ctrl+C): редкость, основа, уровень, моды.",params:{text:{type:"string"}},required:["text"],run:({text})=>parseItem(text)},
   {name:"build_summary",description:"Сводка открытого билда: название, класс, ассенданси, очки, узлы, камни, снаряжение, заметки. Вызывай, когда нужен полный обзор билда.",params:{},required:[],
   run:()=>{const b=B();const st=TREE?TREE.starts[b.tree.cls]:null;const counts=TREE?countTree(b.tree.nodes,b.tree.cls,b.tree.asc):null;
@@ -58,14 +59,26 @@ function say(text,cls="",links=[]){const d=document.createElement("div");d.class
  $("#log").append(d);d.scrollIntoView({block:"nearest"});return d}
 async function post(url,headers,body){const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
  const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error?.message||"HTTP "+r.status);return data}
+// Claude model generations: 4.6 and later take the web search variant with dynamic filtering; the newest lines
+// can fall back server-side when a request is declined (stop_reason "refusal")
+const claudeModern=m=>!/^claude-(3|instant|2)|^claude-(opus|sonnet|haiku)-4(-[0-5])?(-\d{8})?$|^claude-(opus|sonnet)-4-5/.test(m);
+const claudeFallback=m=>/^claude-(fable-5-2|fable-5-1|opus-5-5|opus-5|sonnet-5-5)$/.test(m);
 const providers={
  async claude(messages,key,model,onStatus){
   const claudeTools=TOOLS.map(t=>({name:t.name,description:t.description,input_schema:{type:"object",properties:t.params,required:t.required}}));
-  const tools=[{type:"web_search_20250305",name:"web_search",max_uses:4},...claudeTools];
-  let msgs=[...messages],text=[],links=[],uin=0,uout=0;
+  const tools=[{type:claudeModern(model)?"web_search_20260318":"web_search_20250305",name:"web_search",max_uses:4},...claudeTools];
+  const headers={"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"};
+  if(claudeFallback(model))headers["anthropic-beta"]="server-side-fallback-2026-07-01";
+  // The system prompt and tool list are the same on every request: top-level cache_control caches the prefix
+  // (tools, system, history) so tool rounds and follow-up questions read it from cache
+  const sys=system();
+  let msgs=[...messages],text=[],links=[],uin=0,uout=0,ucache=0,refused=null;
   for(let round=0;round<8;round++){
-   const d=await post("https://api.anthropic.com/v1/messages",{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model,max_tokens:4096,system:system(),messages:msgs,tools});
-   uin+=d.usage?.input_tokens||0;uout+=d.usage?.output_tokens||0;
+   const body={model,max_tokens:16000,system:sys,messages:msgs,tools,cache_control:{type:"ephemeral"}};
+   if(claudeFallback(model))body.fallbacks="default";
+   const d=await post("https://api.anthropic.com/v1/messages",headers,body);
+   uin+=(d.usage?.input_tokens||0)+(d.usage?.cache_creation_input_tokens||0)+(d.usage?.cache_read_input_tokens||0);uout+=d.usage?.output_tokens||0;ucache+=d.usage?.cache_read_input_tokens||0;
+   if(d.stop_reason==="refusal"){refused=d.stop_details?.explanation||d.stop_details?.category||"запрос отклонён моделью";break}
    for(const b of d.content){
     if(b.type==="text"){text.push(b.text);(b.citations||[]).forEach(c=>c.url&&links.push({url:c.url,title:c.title}))}
     if(b.type==="web_search_tool_result"&&Array.isArray(b.content))b.content.forEach(c=>c.url&&links.push({url:c.url,title:c.title}));
@@ -73,11 +86,14 @@ const providers={
    if(d.stop_reason==="pause_turn"){msgs.push({role:"assistant",content:d.content});continue}
    if(d.stop_reason!=="tool_use")break;
    msgs.push({role:"assistant",content:d.content});
-   const results=[];
-   for(const b of d.content.filter(b=>b.type==="tool_use")){onStatus?.(b.name);results.push({type:"tool_result",tool_use_id:b.id,content:JSON.stringify(await runTool(b.name,b.input))})}
+   // All results of one turn go back in a single user message; a failed tool is reported, not dropped
+   const calls=d.content.filter(b=>b.type==="tool_use");calls.forEach(b=>onStatus?.(b.name));
+   const results=await Promise.all(calls.map(async b=>{const r=await runTool(b.name,b.input);
+    return{type:"tool_result",tool_use_id:b.id,content:JSON.stringify(r),...(r&&r.error?{is_error:true}:{})}}));
    msgs.push({role:"user",content:results});
   }
-  return{text:text.join(""),links,usage:{in:uin,out:uout}}},
+  if(refused&&!text.length)text.push("Модель отказалась отвечать на этот запрос ("+refused+"). Попробуйте переформулировать.");
+  return{text:text.join(""),links,usage:{in:uin,out:uout,cached:ucache}}},
  async openai(messages,key,model,onStatus){
   const tools=[{type:"web_search"},...TOOLS.map(t=>({type:"function",name:t.name,description:t.description,parameters:{type:"object",properties:t.params,required:t.required},strict:false}))];
   let input=messages,prev=null,text=[],links=[],uin=0,uout=0;
@@ -88,26 +104,44 @@ const providers={
    for(const o of d.output.filter(o=>o.type==="message"))for(const p of o.content||[]){if(p.text)text.push(p.text);(p.annotations||[]).forEach(a=>a.url&&links.push({url:a.url,title:a.title}))}
    const calls=d.output.filter(o=>o.type==="function_call");
    if(!calls.length)break;
-   input=[];for(const c of calls){onStatus?.(c.name);input.push({type:"function_call_output",call_id:c.call_id,output:JSON.stringify(await runTool(c.name,JSON.parse(c.arguments||"{}")))})}
+   input=[];for(const c of calls){onStatus?.(c.name);let args={};try{args=JSON.parse(c.arguments||"{}")}catch(e){}
+   input.push({type:"function_call_output",call_id:c.call_id,output:JSON.stringify(await runTool(c.name,args))})}
   }
   return{text:text.join(""),links,usage:{in:uin,out:uout}}}
 };
 let history=[];
+// Chat history survives a restart (last 40 turns); "Новый диалог" clears it
+const HIST_MAX=40;
+async function loadChat(){try{const h=await DS.get("chat");if(Array.isArray(h)){history=h.slice(-HIST_MAX);
+ history.forEach(m=>say(m.content,m.role==="user"?"me":""))}}catch(e){}}
+function saveChat(){history=history.slice(-HIST_MAX);DS.set("chat",history).catch(()=>{})}
+$("#newChat").onclick=()=>{if(busy)return;history=[];saveChat();$("#log").textContent="";say("Новый диалог. Спрашивайте!");usage={in:0,out:0};$("#usage").textContent=""};
+// What the model gets about the open build: the readable parts, not the raw stored JSON
+// (stage copies, full item texts and ids would cost tokens and say little)
+function buildContext(b){const c=TREE&&TREE.classes.find(x=>x.id===b.tree.cls);const a=c&&c.ascs.find(x=>x.id===b.tree.asc);
+ const t=countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws);
+ const items=Object.fromEntries(Object.entries(b.items||{}).map(([s,it])=>{const p=it.text?parseItem(it.text):null;
+  return[s,p?{name:it.name,base:p.base!==it.name?p.base:undefined,rarity:p.rarity||undefined,mods:p.mods.slice(0,12)}:{name:it.name}]}));
+ const notables=(b.tree.nodes||[]).map(id=>TREE&&TREE.nodes[id]).filter(n=>n&&/notable|keystone/i.test(n.k)).map(n=>n.n);
+ return{name:b.name,class:c?.name||"",ascendancy:a?.name||"",level:b.level||null,passives:t?{spent:t.main,ascendancy:t.asc,weapon_set_1:t.set1,weapon_set_2:t.set2}:null,
+  keystones_and_notables:notables,gems:(b.gems||"").split("\n").filter(l=>l.trim()),items,
+  slot_hints:Object.keys(b.slotHints||{}).length?b.slotHints:undefined,notes:(b.notes||"").slice(0,1500)||undefined,
+  stages:(b.variants||[]).map(v=>v.name)}}
 // Билд уходит в запрос только если вопрос о нём (или включена галочка): приветствие не тянет данные билда
 const BUILD_RE=/билд|буст|прирост|куда.*очк|очк.*(куда|потрат|вложит)|улучш|дерев|узел|предмет|снаряж|шмот|камн|умени|саппорт|поддерж|этап|прокач|dps|дпс|урон|крафт|цен|стоит|ассенд|класс|сравн|экипир|пассив|очк|моды?\b|валют|дроп|слот/i;
 async function send(){const q=$("#q").value.trim();if(!q||busy)return;
  if(!KEY||!SET.model){setView("settings");flash("Введите ключ и выберите модель в Настройках");return}
  const wantBuild=$("#attachBuild").checked||BUILD_RE.test(q);
- const content=wantBuild?`${q}\n\n[Открытый билд пользователя, JSON]\n${JSON.stringify(B())}`:q;
+ const content=wantBuild?`${q}\n\n[Открытый билд пользователя, JSON]\n${JSON.stringify(buildContext(B()))}`:q;
  const msg={role:"user",content};
  busy=true;$("#send").disabled=true;say(q,"me");$("#q").value="";const wait=say("Думаю…");
  try{const r=await providers[SET.provider]([...history,msg],KEY,SET.model,n=>{wait.textContent="Думаю… ("+n+")"});
   wait.remove();say(r.text||"Пустой ответ. Попробуйте переформулировать.","",r.links);
   usage.in+=r.usage.in;usage.out+=r.usage.out;
-  $("#log").append(el("div",`Токены за ответ: вход ${r.usage.in}, выход ${r.usage.out}`,"tok"));
+  $("#log").append(el("div",`Токены за ответ: вход ${r.usage.in}${r.usage.cached?` (из кэша ${r.usage.cached})`:""}, выход ${r.usage.out}`,"tok"));
   $("#usage").textContent=`За сессию: вход ${usage.in}, выход ${usage.out}`;
   // В истории только реплики, без JSON билда: контекст не раздувается
-  if(r.text)history.push({role:"user",content:q},{role:"assistant",content:r.text})}
+  if(r.text){history.push({role:"user",content:q},{role:"assistant",content:r.text});saveChat()}}
  catch(e){wait.textContent="Запрос не прошёл: "+e.message+". Проверьте ключ, модель и сеть.";$("#q").value=q}
  busy=false;$("#send").disabled=false}
 $("#send").onclick=send;

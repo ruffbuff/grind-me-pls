@@ -172,7 +172,7 @@
     <section class="view" id="view-craft">
   <div class="card">
    <h2>Крафт предметов</h2>
-   <small>Как пользоваться: 1) выберите базу слева; 2) отметьте в списках моды, которые хотите получить (это цель); 3) в блоке «Цель» видно шанс каждого мода за один бросок и ожидаемое число бросков. Шансы считаются по весам основы и уровню предмета, без групп модов и валют.</small>
+   <small>Как пользоваться: 1) выберите базу слева; 2) укажите уровень предмета: он решает, какие тиры доступны; 3) отметьте нужные семейства модов, в блоке «Цель» будет оценка числа попыток. Наведите на мод, чтобы увидеть все тиры. Пул модов точный (теги основы и уровень). Шансы приблизительные: настоящие веса модов PoE2 в данных игры скрыты.</small>
   </div>
   <div class="craftWrap">
    <div class="card cBasesCard">
@@ -192,7 +192,7 @@
    </div>
    <div class="card cTargetCard">
     <h3>3. Цель</h3>
-    <div class="row"><label>Бросков (N)<input id="cN" type="number" value="10"></label></div>
+    <div class="row"><label>Попыток (N)<input id="cN" type="number" min="1" value="10"></label></div>
     <div id="cTarget" class="cTargetList"></div>
     <small id="cOdds"></small>
    </div>
@@ -252,7 +252,7 @@
   <small id="usage"></small>
   <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="attachBuild"> Всегда прикреплять текущий билд</label>
   <textarea id="q" rows="3" aria-label="Вопрос"></textarea>
-  <button id="send">Отправить</button>
+  <div class="row"><button id="send" style="flex:1">Отправить</button><button id="newChat" title="Очистить историю диалога">Новый диалог</button></div>
  </aside>
 </div>
 

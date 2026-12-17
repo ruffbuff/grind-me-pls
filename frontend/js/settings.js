@@ -5,9 +5,10 @@ function renderSettings(){syncSettingsUI();$("#league").value=SET.league||"";$("
 function fillModels(){const sel=$("#model"),list=SET.models[SET.provider]||[];sel.textContent="";
  if(!list.length){const v=SET.model||DEFAULT_MODEL[SET.provider]||"";sel.append(new Option(v||"— загрузите список —",v));$("#modelStatus").textContent="Нажмите «Загрузить список моделей», чтобы выбрать из доступных.";return}
  list.forEach(m=>sel.append(new Option(m.name,m.id)));
- if(!list.some(m=>m.id===SET.model))SET.model=list[0].id;sel.value=SET.model;$("#modelStatus").textContent=`Доступно моделей: ${list.length}`}
-$("#model").onchange=e=>{SET.model=e.target.value;saveSettings()};
-$("#prov").onchange=async e=>{SET.provider=e.target.value;SET.model=SET.model&&SET.provider==="claude"&&!SET.model.startsWith("gpt")?SET.model:(DEFAULT_MODEL[SET.provider]||"");
+ if(!list.some(m=>m.id===SET.model))SET.model=(list.find(m=>m.id===DEFAULT_MODEL[SET.provider])||list[0]).id;sel.value=SET.model;$("#modelStatus").textContent=`Доступно моделей: ${list.length}`}
+// The chosen model is remembered per provider: switching providers back and forth keeps each choice
+$("#model").onchange=e=>{SET.model=e.target.value;SET.modelBy={...(SET.modelBy||{}),[SET.provider]:SET.model};saveSettings()};
+$("#prov").onchange=async e=>{SET.modelBy={...(SET.modelBy||{}),[SET.provider]:SET.model};SET.provider=e.target.value;SET.model=(SET.modelBy||{})[SET.provider]||DEFAULT_MODEL[SET.provider]||"";
  KEY=TAURI&&SET.remember?await invoke("load_key",{provider:SET.provider}).catch(()=>""):"";$("#key").value=KEY;saveSettings();fillModels()};
 $("#key").oninput=e=>{KEY=e.target.value.trim()};
 // Remembered key follows the field: a cleared field or an unchecked box removes it from the credential store
