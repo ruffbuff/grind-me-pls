@@ -24,9 +24,9 @@
    <details class="addMenu">
     <summary class="addBtn">+ Добавить билд</summary>
     <div class="addList">
-     <button id="addOwn">Свой билд (импорт PoB)</button>
+     <button id="addOwn">Свой билд (импорт)</button>
      <button id="addScratch">Билд с нуля</button>
-     <button id="addForeign">Чужой билд (импорт PoB)</button>
+     <button id="addForeign">Чужой билд (импорт)</button>
      <button id="bpImport">Файл .build (Build Planner)</button>
      <button id="bpFolder">Папка игры (все стадии)</button>
      <button id="importJson">Файл билда (JSON)</button>
@@ -223,7 +223,7 @@
   <!-- Настройки -->
   <section class="view" id="view-settings">
    <div class="card">
-    <h2>Игра</h2>
+    <h2>Игра</h2><small id="appVersion"></small>
     <div class="row">
      <label style="flex:1">Лига (цены, обложка билда, помощник)<input id="league" list="leagueList" placeholder="Conquerors of Wraeclast"></label>
      <button id="loadLeagues">Загрузить лиги с poe.ninja</button>
@@ -260,6 +260,7 @@
   <div id="log" aria-live="polite"><div class="msg">Вопрос про открытый билд, дерево, предметы, моды или цены валют. Помощник сам смотрит базу игры и сводку билда.</div></div>
   <small id="usage"></small>
   <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="attachBuild"> Всегда прикреплять текущий билд</label>
+  <select id="compareGuide" aria-label="Прикрепить второй билд для сравнения" title="При выборе агенту отправляются оба билда"><option value="">Не прикреплять второй билд</option></select>
   <textarea id="q" rows="3" aria-label="Вопрос"></textarea>
   <div class="row"><button id="send" style="flex:1">Отправить</button><button id="newChat" title="Очистить историю диалога">Новый диалог</button></div>
  </aside>
@@ -289,10 +290,11 @@
  <div class="row"><button id="clear">Очистить слот</button><button id="close">Закрыть</button></div>
 </div></dialog>
 
-<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
+<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><select id="guideLinks" aria-label="Примеры билдов"><option value="">Вставить код или выбрать гайд…</option></select><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><textarea hidden id="guideText" rows="5" placeholder="Текст выбранного варианта гайда (по желанию)" aria-label="Текст гайда"></textarea><div id="plannerOptions" hidden><label>Профиль <select id="plannerProfile"></select></label><label>Камни <select id="plannerStep"></select></label></div><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
 
 <script src="js/core.js"></script>
 <script src="js/builds.js"></script>
+<script src="js/planners.js"></script>
 <script src="js/pob.js"></script>
 <script src="js/equipment.js"></script>
 <script src="js/gems.js"></script>

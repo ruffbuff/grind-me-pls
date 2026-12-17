@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use tauri::Manager;
 
 const KEYRING_SERVICE: &str = "poe2-helper";
-const USER_AGENT: &str = "PoE2Helper/0.1 (personal desktop app)";
+const USER_AGENT: &str = concat!("PoE2Helper/", env!("CARGO_PKG_VERSION"), " (personal desktop app)");
 const PRICE_TTL: Duration = Duration::from_secs(3600);
 const PRICE_MIN_GAP: Duration = Duration::from_secs(3);
 const IMAGE_HOSTS: [&str; 3] = ["https://image.ggpk.exposed/", "https://assets.poe.ninja/", "https://poe.ninja/gen/image/"];
@@ -183,7 +183,8 @@ fn pob_download_url(link: &str) -> Option<String> {
     let id_ok = |id: &str| !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
     let pick = |prefix: &str| path.strip_prefix(prefix).filter(|id| id_ok(id)).map(str::to_string);
     match host {
-        "maxroll.gg" => pick("poe2/pob/").map(|id| format!("https://maxroll.gg/poe2/api/pob/{id}")),
+        "maxroll.gg" => pick("poe2/pob/").map(|id| format!("https://maxroll.gg/poe2/api/pob/{id}"))
+            .or_else(|| pick("poe2/planner/").map(|id| format!("https://maxroll.gg/poe2/planner/{id}"))),
         "pob.codes" => pick("b/").map(|id| format!("https://api.pob.codes/{id}/raw")),
         "pobb.in" => pick("").map(|id| format!("https://pobb.in/pob/{id}")),
         "poe.ninja" => pick("poe2/pob/").map(|id| format!("https://poe.ninja/poe2/pob/raw/{id}")),
@@ -414,6 +415,8 @@ mod tests {
     fn build_links_map_to_raw_urls() {
         let cases = [
             ("https://pobb.in/AbC_12-x", Some("https://pobb.in/pob/AbC_12-x")),
+            ("https://maxroll.gg/poe2/planner/56dw80q4?x=1", Some("https://maxroll.gg/poe2/planner/56dw80q4")),
+            ("https://maxroll.gg/poe2/planner/../foo", None),
             ("https://maxroll.gg/poe2/pob/abc123", Some("https://maxroll.gg/poe2/api/pob/abc123")),
             ("https://poe.ninja/poe2/pob/1a2b", Some("https://poe.ninja/poe2/pob/raw/1a2b")),
             ("https://pob.codes/b/xyz?ref=1", Some("https://api.pob.codes/xyz/raw")),

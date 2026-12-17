@@ -9,7 +9,7 @@ $("#toggleSide").onclick=()=>$("#side").classList.toggle("on");
 $("#toggleAgent").onclick=()=>$("#agent").classList.toggle("on");
 
 // ---------- Сайдбар: билды по группам ----------
-function renderSide(){const box=$("#groups");box.textContent="";
+function renderSide(){renderGuideChoices();const box=$("#groups");box.textContent="";
  GROUPS.forEach(([key,title])=>{const g=el("div","","grp");g.append(el("h3",title));
   if(key==="creators"){g.append(el("small","Появится позже"));box.append(g);return}
   S.builds.forEach((b,i)=>{if(b.group!==key)return;

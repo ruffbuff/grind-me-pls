@@ -1,7 +1,7 @@
 // ---------- Импорт PoB (Path of Building PoE2): код или ссылка ----------
 // Format reference: PathOfBuilding-PoE2 src/Classes/PassiveSpec.lua (Spec, WeaponSetN, Overrides),
 // ItemsTab (Items/ItemSet/Slot), SkillsTab (Skills/SkillSet/Skill/Gem), BuildSiteTools.lua (share sites).
-function openImport(group){impGroup=group;$("#impTitle").textContent=group==="own"?"Свой билд из Path of Building":"Чужой билд из Path of Building";
+function openImport(group){impGroup=group;resetPlanner();$("#guideLinks").value="";$("#guideText").value="";$("#impTitle").textContent=group==="own"?"Свой билд":"Чужой билд";
  $("#pobCode").value="";$("#impStatus").textContent="";$("#impDlg").showModal()}
 $("#impClose").onclick=()=>$("#impDlg").close();
 
@@ -112,9 +112,9 @@ async function importPoB(raw,group){const d=await pobXml(await pobCodeFrom(raw))
  b.pobSkipped=skipped;
  return b}
 
-$("#impGo").onclick=async()=>{const st=$("#impStatus"),go=$("#impGo");st.textContent="Импортирую…";go.disabled=true;
- try{const b=await importPoB($("#pobCode").value,impGroup);$("#impDlg").close();addBuild(b);
+$("#impGo").onclick=async()=>{const st=$("#impStatus"),go=$("#impGo");st.textContent="Импортирую…";go.disabled=true;$("#pobCode").disabled=$("#guideLinks").disabled=$("#impClose").disabled=true;$("#impDlg").oncancel=e=>e.preventDefault();
+ try{const b=await importLinkOrCode($("#pobCode").value,impGroup);if(!b)return;$("#impDlg").close();addBuild(b);
   const n=Object.keys(b.items).length,g=(b.gems||"").split("\n").filter(Boolean).length;
-  flash(`Импорт PoB: пассивов ${b.tree.nodes.length}${b.pobSkipped?` (не найдено в дереве ${b.pobSkipped}${b.pobTree?", дерево PoB "+b.pobTree:""})`:""}, предметов ${n}, сетапов ${g}`)}
+  if(b.source==="guide")return flash("Ссылка на гайд сохранена");flash(`Импорт ${b.source==="maxroll"?"Maxroll":"PoB"}: пассивов ${b.tree.nodes.length}${b.pobSkipped?` (не найдено в дереве ${b.pobSkipped}${b.pobTree?", дерево PoB "+b.pobTree:""})`:""}, предметов ${n}, сетапов ${g}`)}
  catch(e){st.textContent="Не получилось: "+(e&&e.message||e)}
- finally{go.disabled=false}};
+ finally{$("#impDlg").oncancel=null;$("#pobCode").disabled=$("#guideLinks").disabled=$("#impClose").disabled=false;go.disabled=false}};

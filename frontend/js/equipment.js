@@ -4,7 +4,7 @@ const SLOT_RU={"Helmet":"Шлем","Amulet":"Амулет","Body Armour":"Бро
 const WEAPON_CLS=["One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe","One Hand Mace","Two Hand Mace","Spear","Claw","Dagger","Warstaff","Flail","Wand","Staff","Bow","Crossbow","Sceptre","Mace","Sword"];
 const OFF_CLS=["TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Quiver"];
 const SLOT_CLS={"Helmet":["Helmet"],"Body Armour":["Body Armour"],"Gloves":["Gloves"],"Boots":["Boots"],"Amulet":["Amulet"],"Ring 1":["Ring"],"Ring 2":["Ring"],"Belt":["Belt"],"Weapon 1":WEAPON_CLS,"Weapon 2":WEAPON_CLS,"Offhand 1":OFF_CLS,"Offhand 2":OFF_CLS};
-const SRC_RU={bp:"Build Planner",pob:"Path of Building",json:"файл JSON"};
+const SRC_RU={maxroll:"Maxroll",guide:"Mobalytics (ссылка)",bp:"Build Planner",pob:"Path of Building",json:"файл JSON"};
 // Build sections as one list: each row says what is there and opens its tab. The source sits in the cover kicker.
 const plural=(n,one,few,many)=>{const m=n%10,h=n%100;return `${n} ${m===1&&h!==11?one:m>=2&&m<=4&&(h<12||h>14)?few:many}`};
 function renderSumChips(b,items,lines,t){const box=$("#sumOut");box.textContent="";
