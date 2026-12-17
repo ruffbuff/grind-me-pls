@@ -1,0 +1,25 @@
+{
+  "source": "Тексты эффектов со скриншотов дерева пассивок PoE2 1.0 (игровой текст). Позиции по кругу приблизительные: равномерно по окружности хаба.",
+  "patch": "1.0.0",
+  "nodes": [
+    {"id":"vorana","name":"Vorana's Boon","options":[["+5% to all Elemental Resistances"]]},
+    {"id":"uhtred","name":"Uhtred's Boon","options":[["+10 to Spirit"]]},
+    {"id":"medved","name":"Medved's Boon","options":[["5% increased maximum Life","5% increased maximum Mana"]]},
+    {"id":"winter_wolf","name":"Head of the Winter Wolf","options":[["+10% to Cold Resistance"]]},
+    {"id":"gembloom","name":"Gembloom Skull","options":[["+30 to Spirit"]]},
+    {"id":"candlemass","name":"Candlemass' Essence","options":[["+20 to maximum Life"]]},
+    {"id":"clan_relics","name":"Clan Relics","choice":true,"note":"Выбранный вариант можно перераспределить в любой момент","options":[["30% increased Charm Charges gained","+1 Charm Slot"],["30% increased Charm Effect Duration","+1 Charm Slot"]]},
+    {"id":"garukhan_sisters","name":"Sisters of Garukhan","options":[["+10% to Lightning Resistance"]]},
+    {"id":"venom_draught","name":"Venom Draught","choice":true,"note":"Выбранный вариант можно перераспределить в любой момент","options":[["25% increased Stun Threshold"],["30% increased Elemental Ailment Threshold"],["25% increased Mana Regeneration Rate"]]},
+    {"id":"flame_core","name":"The Flame Core","options":[["+10% to Fire Resistance"]]},
+    {"id":"gemrot","name":"Gemrot Skull","options":[["+30 to Spirit"]]},
+    {"id":"goddess_justice","name":"Goddess of Justice","choice":true,"note":"Выбранный вариант можно перераспределить в любой момент","options":[["30% increased Life Recovery from Flasks"],["30% increased Mana Recovery from Flasks"]]},
+    {"id":"karui_lesson","name":"Karui Lesson","choice":true,"note":"Выбранный вариант можно перераспределить в любой момент","options":[["30% increased Armour, Evasion and Energy Shield"],["+15% of Armour also applies to Elemental Damage","Gain Deflection Rating equal to 12% of Evasion Rating","12% faster start of Energy Shield Recharge"]]},
+    {"id":"hinekora","name":"Eye of Hinekora","options":[["5% increased maximum Mana"]]},
+    {"id":"tawhoa","name":"Tattoo of Tawhoa","choice":true,"note":"Выбранный вариант можно перераспределить в любой момент","options":[["+5 to Dexterity"],["+5% to Lightning Resistance"]]},
+    {"id":"tasalio","name":"Tattoo of Tasalio","choice":true,"note":"Выбранный вариант можно перераспределить в любой момент","options":[["+5 to Intelligence"],["+5% to Cold Resistance"]]},
+    {"id":"ngamahu","name":"Tattoo of Ngamahu","choice":true,"note":"Выбранный вариант можно перераспределить в любой момент","options":[["+5 to Strength"],["+5% to Fire Resistance"]]},
+    {"id":"mysterious_vial","name":"Mysterious Vial","options":[["5% increased maximum Life"]]},
+    {"id":"gemcrust","name":"Gemcrust Skull","options":[["+40 to Spirit"]]}
+  ]
+}

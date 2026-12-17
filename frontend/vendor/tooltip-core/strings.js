@@ -1,0 +1,100 @@
+/**
+ * The game's UI texts a tooltip reads, by what they are for. Each value is a `ClientStrings.Id`; the extractor keeps
+ * these rows and nothing else.
+ */
+export const TOOLTIP_STRINGS = {
+    level: 'Level',
+    tier: 'Tier',
+    requires: 'ItemRequirementsLabel',
+    supportRequirements: 'SupportGemRequirementsLabel',
+    str: 'SupportGemCountShortStrength',
+    dex: 'SupportGemCountShortDexterity',
+    int: 'SupportGemCountShortIntelligence',
+    costAndReservationMultiplier: 'ItemDisplaySkillGemCostAndReservationMultiplier',
+    costMultiplier: 'ItemDisplaySkillGemCostMultiplier',
+    reservationMultiplier: 'ItemDisplaySkillGemReservationMultiplier',
+    reservation: 'ItemDisplaySkillGemManaReserved',
+    supportReservation: 'ItemDisplaySkillGemReservationFromSupport',
+    spirit: 'ItemDisplayGemReservationSpirit',
+    cost: 'ItemDisplaySkillGemManaCost',
+    cooldown: 'ItemDisplaySkillGemCooldownTime',
+    cooldownValue: 'ItemDisplaySkillGemCooldownValue',
+    cooldownUses: 'ItemDisplaySkillGemCooldownValueCount',
+    attackSpeed: 'ItemDisplaySkillGemAttackSpeedMultiplier',
+    attackTime: 'ItemDisplaySkillGemAttackTimeOverride',
+    attackDamage: 'ItemDisplaySkillGemAttackDamageEffectiveness',
+    ofBase: 'PercentageOfBase',
+    castTime: 'ItemDisplaySkillGemCastTime',
+    seconds: 'ItemDisplaySkillGemCastTimeValue',
+    critChance: 'ItemDisplaySkillGemCriticalStrikeChance',
+    quality: 'ItemDescriptionGemQualityStatDivider',
+    activeGem: 'ItemDescriptionActiveSkillGem',
+    supportGem: 'ItemDescriptionSupportSkillGem',
+    metaGem: 'ItemDescriptionMetaSkillGem',
+    stackSize: 'ItemDisplayStackSize',
+    limitedTo: 'JewelItemLimit',
+    augmentDescription: 'ItemDescriptionSoulCore',
+    socketBound: 'SoulCoreCannotBeRemoved',
+    bonded: 'ItemDisplayShamanOnly',
+    supportable: 'SupportGemUtilityPopupTitle',
+    unsupportable: 'UnsupportableSkills',
+    itemQuality: 'Quality',
+    physicalDamage: 'ItemDisplayWeaponPhysicalDamage',
+    fireDamage: 'ItemDisplayWeaponFireDamage',
+    coldDamage: 'ItemDisplayWeaponColdDamage',
+    lightningDamage: 'ItemDisplayWeaponLightningDamage',
+    chaosDamage: 'ItemDisplayWeaponChaosDamage',
+    damageRange: 'ItemDisplayWeaponDamageRange',
+    weaponCritChance: 'ItemDisplayWeaponCriticalStrikeChance',
+    attacksPerSecond: 'ItemDisplayWeaponAttacksPerSecond',
+    reloadTime: 'ItemDisplayWeaponReloadTime',
+    blockChance: 'ItemDisplayShieldBlockChance',
+    armour: 'ItemDisplayArmourArmour',
+    evasion: 'ItemDisplayArmourEvasionRating',
+    energyShield: 'ItemDisplayArmourEnergyShield',
+    ward: 'ItemDisplayArmourWard',
+    spiritValue: 'ItemDisplaySpiritValue',
+    percentage: 'Percentage',
+    strength: 'StrengthShort',
+    dexterity: 'DexterityShort',
+    intelligence: 'IntelligenceShort',
+    corrupted: 'ItemPopupCorrupted',
+    grantedSkill: 'ItemDisplayGrantedSkill',
+    grantedSkillNoLevel: 'ItemDisplayGrantedSkillNoScaling',
+    lifeRecovery1: 'ItemDisplayFlaskLifeRecovery1Second',
+    lifeRecoveryN: 'ItemDisplayFlaskLifeRecoveryNSeconds',
+    manaRecovery1: 'ItemDisplayFlaskManaRecovery1Second',
+    manaRecoveryN: 'ItemDisplayFlaskManaRecoveryNSeconds',
+    lasts1: 'ItemDisplayFlaskBuffDuration1Second',
+    lastsN: 'ItemDisplayFlaskBuffDurationNSeconds',
+    chargesUsed1: 'ItemDisplayChargesConsumptionOnUse1Charge',
+    chargesUsedN: 'ItemDisplayChargesConsumptionOnUseNCharges',
+    charges1: 'ItemDisplayCharges1Charge',
+    chargesN: 'ItemDisplayChargesNCharges',
+    flaskDescription: 'ItemDescriptionFlask',
+    charmDescription: 'ItemDescriptionFlaskUtility1',
+    grantedSkillMaxLevel: 'ItemDisplayGrantsSkillModified',
+    itemLevel: 'ItemDisplayStringItemLevel',
+    prefix: 'UnifiedCraftingCategoryPrefix',
+    suffix: 'UnifiedCraftingCategorySuffix',
+    implicit: 'UnifiedCraftingCategoryImplicit',
+    unique: 'ItemDisplayStringUnique',
+};
+/** Whether the data has the game's text for `name`: tooltip data from before a text was added lacks it. */
+export function hasClientString(name, data) {
+    return Object.hasOwn(data.strings ?? {}, TOOLTIP_STRINGS[name]);
+}
+/**
+ * The game's text for `name`, its `{0}`, `{1}`, ... filled from `values`, and its doubled braces read as one: the game
+ * writes a literal brace as `{{`, so `<underline>{{Level {1} {0}}}` becomes `<underline>{Level 5 Firebolt}`.
+ *
+ * @throws when the data lacks the text: tooltip data from before gem tooltips.
+ */
+export function clientString(name, data, ...values) {
+    const id = TOOLTIP_STRINGS[name];
+    if (!hasClientString(name, data)) {
+        throw new Error(`no client string "${id}"`);
+    }
+    return data.strings[id].replace(/\{\{|\}\}|\{(\d+)\}/g, (slot, index) => index === undefined ? slot[0] : values[Number(index)] ?? slot);
+}
+//# sourceMappingURL=strings.js.map

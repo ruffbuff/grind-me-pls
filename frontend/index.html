@@ -1,0 +1,1714 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PoE2 Helper</title>
+<script type="importmap">{"imports":{"@poe2-toolkit/tree-core":"./vendor/tree-core/index.js","@poe2-toolkit/ggpk/stat-descriptions":"./vendor/pkgs/stat-descriptions.js","@poe2-toolkit/mod-extractor/rolls":"./vendor/pkgs/rolls.js"}}</script>
+<style>
+:root{color-scheme:light;--bg:#e6e8ea;--panel:#f7f8f9;--ink:#1d252c;--dim:#5d6a74;--line:#c9ced3;--gold:#80610f;--mod:#3f4fa8;--warn:#b45309}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#171d22;--panel:#212a31;--ink:#dde3e6;--dim:#93a1ab;--line:#35424c;--gold:#e3c465;--mod:#9aa9f5;--warn:#f0a35a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#171d22;--panel:#212a31;--ink:#dde3e6;--dim:#93a1ab;--line:#35424c;--gold:#e3c465;--mod:#9aa9f5;--warn:#f0a35a}
+:root[data-theme=light]{color-scheme:light;--bg:#e6e8ea;--panel:#f7f8f9;--ink:#1d252c;--dim:#5d6a74;--line:#c9ced3;--gold:#80610f;--mod:#3f4fa8;--warn:#b45309}
+.tip{position:fixed;z-index:50;max-width:340px;background:var(--panel);border:1px solid var(--gold);border-radius:6px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;display:grid;gap:4px}
+.modlist{display:grid;gap:2px;max-height:340px;overflow:auto}
+.modrow{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:3px 6px;border-radius:4px;cursor:pointer;border-bottom:1px solid var(--line)}
+.modrow:hover{background:var(--line)}.modrow button{padding:0 6px}
+.mline{font-size:13px;color:var(--mod)}
+.tip[hidden]{display:none}
+.tip .tn{font:16px Georgia,serif;color:var(--gold)}
+.tip.notable .tn{color:var(--mod)}.tip.keystone .tn{color:#e0692c}.tip.jewel .tn{color:#3fae6a}
+.tip .tk{font-size:12px;color:var(--dim)}
+.tip ul{margin:4px 0 0 16px;padding:0}.tip li{font-size:13px}
+.tip .ts{margin-top:6px;font-size:12px;color:var(--gold)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2{font:18px Georgia,serif;color:var(--gold)} h3{font-size:13px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+button,input,textarea,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 10px}
+button{cursor:pointer} button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--gold)} a{color:var(--mod)} small{color:var(--dim)}
+input[type=number]{max-width:140px}
+img{max-height:64px;max-width:64px}
+textarea{resize:vertical;width:100%}
+label{display:grid;gap:2px;color:var(--dim)} output{color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>input,.row>textarea,.row>select{flex:1;min-width:0}
+.sp{flex:1}
+.top{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{margin:0 8px 0 2px;font-size:17px}
+.nv.on,.act-on{color:var(--gold);border-color:var(--gold)}
+.shell{flex:1;display:flex;min-height:0}
+.side{width:260px;border-right:1px solid var(--line);display:none;flex-direction:column;overflow:auto;padding:10px;gap:12px}
+.side.on{display:flex}
+.grp{display:grid;gap:4px;min-width:0}
+.bl{display:flex;gap:4px;align-items:center;min-width:0}
+.side{overflow-x:hidden}
+.bl .name{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bl .name.on{border-color:var(--gold);color:var(--gold)}
+.bl .x{padding:4px 8px;flex:none}
+.sideadd{display:grid;gap:6px;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+#content{flex:1;overflow:auto;padding:14px;min-width:0;display:flex;flex-direction:column}
+.view{display:none;gap:14px;align-content:start}.view.on{display:grid}
+.subnav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.subnav button{border-radius:6px 6px 0 0;border-bottom:0}
+.subnav button.on{color:var(--gold);border-color:var(--gold)}
+.tab{display:none;gap:12px;align-content:start}.tab.on{display:grid}
+.tab.tree.on{display:flex;flex-direction:column;gap:6px;height:calc(100vh - 150px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;display:grid;gap:8px;align-content:start}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+#slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.slot{min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#found,#gfound{display:grid;gap:4px;max-height:260px;overflow:auto}
+#found button,.gres{display:flex;gap:8px;align-items:center}
+.gres img{max-height:24px;max-width:24px}.gres span{flex:1}
+.gview{display:grid;gap:4px}.gline{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:4px;padding:2px 6px}.chip img{max-height:24px;max-width:24px}
+.stage{display:grid;grid-template-columns:70px 1fr 30px;gap:8px;align-items:center}.stage input[type=number]{max-width:110px}.stage input:not([type=number]){flex:1}
+.cmpRow{display:grid;grid-template-columns:110px 1fr 1fr;gap:6px;padding:2px 0;border-bottom:1px solid var(--line)}.diff{color:var(--gold)}
+#priceTable{max-height:50vh;overflow:auto;display:grid;gap:2px}.pr{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:2px 0}
+.treebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#treeCanvas{flex:1;min-height:0;width:100%;display:block;background:var(--panel);border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:grab}
+.agent{width:340px;border-left:1px solid var(--line);display:none;flex-direction:column;gap:8px;padding:10px}
+.agent.on{display:flex}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{white-space:pre-wrap;background:var(--panel);padding:8px;border-radius:6px}.me{border:1px solid var(--line)}.msg a{display:block}.tok{color:var(--dim);font-size:12px}
+dialog{margin:auto;background:var(--bg);color:var(--ink);border:1px solid var(--gold);border-radius:6px;padding:16px;width:min(480px,92vw)}
+dialog>div{display:grid;gap:8px}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog#pickDlg{width:min(800px,94vw)}
+@media(max-width:900px){.agent{position:fixed;inset:0;width:auto;background:var(--bg);z-index:5}}
+.paperdoll{display:grid;grid-template-columns:140px 70px 140px 70px 140px;grid-template-rows:150px 115px 115px 120px;gap:8px;justify-content:center;max-width:760px;margin:0 auto}
+.pslot{position:relative;min-height:0;height:100%;box-sizing:border-box;border:1px dashed var(--line);border-radius:8px;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:18px 8px 8px;cursor:pointer;text-align:center;font:inherit;color:var(--ink)}
+.pslot.filled{border-style:solid;border-color:var(--gold)}
+.pslot.unique{border-color:#af6025}
+.pslot img{max-height:88px;max-width:90%;object-fit:contain}
+.pname.hintname{font-style:italic;color:var(--dim)}
+.tip .tbody{display:grid;gap:2px;margin-top:4px}.tip .tbody div{font-size:13px;color:var(--mod)}
+.pslot.narrow img{max-height:54px;max-width:90%}
+.pslot.narrow .pname{font-size:12px}
+.pslot .plbl{position:absolute;top:5px;left:8px;color:var(--dim);font-size:11px}
+.pslot .pname{font-size:13px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pslot .phint{color:var(--mod);font-size:11px}
+.pickwrap{width:min(760px,92vw);display:grid;gap:10px}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:52vh;overflow:auto;align-content:start}
+.pickcard{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;text-align:left;padding:6px}
+.pickcard img{grid-row:span 2;max-height:40px;max-width:40px}
+.pickcard span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickcard small{font-size:11px}
+.pickcard.unique span{color:#e0a060}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;display:grid;gap:8px}
+.ghead{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center}
+.ghead img{max-height:44px;max-width:44px}
+.gicon{width:44px;height:44px;border-radius:6px;background:var(--line);display:block}
+.gtitle{display:grid;min-width:0}
+.gtitle b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx{padding:0 8px}
+.gsup{display:flex;flex-wrap:wrap;gap:6px}
+.gsupchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 8px 2px 4px;font-size:12px}
+.gsupchip img{max-height:20px;max-width:20px}
+.gcard .ghead{display:flex;justify-content:space-between;align-items:center}
+.craftWrap{display:grid;grid-template-columns:300px 1fr;gap:12px;align-items:start}
+.cBasesCard{grid-row:span 2;display:grid;gap:8px;align-content:start}
+.cchips{display:flex;flex-wrap:wrap;gap:6px}
+.cchip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px}
+.cchip.on{border-color:var(--gold);color:var(--gold)}
+.bcGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;max-height:520px;overflow:auto}
+.bcard{border:1px solid var(--line);border-radius:6px;padding:6px;display:grid;justify-items:start;gap:4px;cursor:pointer;min-width:0}
+.bcard:hover{border-color:var(--gold)}
+.bcard.on{border-color:var(--gold);background:rgba(201,162,74,.08)}
+.bcard img,.bcard .gicon{width:44px;height:44px;object-fit:contain}
+.bcard b{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.bcard small{color:var(--dim);font-size:11px}
+.cSel{display:grid;gap:8px;margin-bottom:8px}
+.cSelHead{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center}
+.cSelHead img,.cSelHead .gicon{width:56px;height:56px;object-fit:contain}
+.cSelText{display:grid;gap:2px}
+.cIlvlLbl{max-width:200px}
+.cFilterRow{margin:4px 0 8px}
+.cCols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cCols h4{margin:4px 0 6px;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.craftWrap .modrow{display:grid;grid-template-columns:1fr 90px 52px;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px;cursor:pointer;margin-bottom:4px}
+.craftWrap .modrow:hover{border-color:var(--gold)}
+.craftWrap .modrow.on{border-color:var(--gold);background:rgba(201,162,74,.10)}
+.mrBody{display:grid;gap:2px;min-width:0}
+.mrBody span{font-size:13px}
+.mrBody small{color:var(--dim);font-size:11px}
+.mrBar{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.mrBar i{display:block;height:100%;background:var(--gold)}
+.cTargetCard{grid-column:2}
+.cTargetList{display:grid;gap:6px;margin:8px 0}
+.trow{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.trow span{font-size:13px}
+.trow small{color:var(--dim)}
+@media (max-width:900px){.craftWrap{grid-template-columns:1fr}.cTargetCard{grid-column:auto}.cBasesCard{grid-row:auto}}
+.flaskRows{display:grid;gap:10px;margin-top:12px}
+.fcBlock{display:grid;gap:6px}
+.fcTitle{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.fcGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.fcCard{min-height:0}
+.fcCard img{max-height:80px;width:auto;object-fit:contain}
+.stageBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.coverCard{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:center;padding:14px 18px}
+.coverArt{width:200px;height:200px;flex:none;border-radius:50%;overflow:hidden;background:radial-gradient(circle,#2a3a46,#151c22);display:flex;align-items:center;justify-content:center}
+.coverArt img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;display:block;transform:scale(1.16)}
+.coverInfo{display:grid;gap:6px;min-width:0}
+.coverInfo .kicker{color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.coverInfo h1{margin:0;font-size:30px;line-height:1.1;color:var(--gold)}
+.coverBy{color:var(--text)}
+.coverMeta{display:flex;flex-wrap:wrap;gap:8px}
+.coverTag{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--dim);text-decoration:none}
+a.coverTag:hover{border-color:var(--gold);color:var(--gold)}
+.paramsCard summary{cursor:pointer;color:var(--dim)}
+.paramsCard label{display:grid;gap:4px;margin-top:8px}
+.addMenu{position:relative}
+.addBtn{display:block;list-style:none;cursor:pointer;border:1px solid var(--gold);border-radius:8px;padding:9px 12px;text-align:center;color:var(--gold);user-select:none}
+.addBtn::-webkit-details-marker{display:none}
+.addMenu[open] .addBtn{background:rgba(201,162,74,.12)}
+.addList{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:4px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.addList button{text-align:left}
+.tflav{font-style:italic;color:#b89b6a;margin:4px 0}
+#priceTable{max-height:none;overflow:visible;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.pr{flex-direction:column;align-items:center;text-align:center;border:1px solid var(--line);border-radius:10px;padding:10px 8px;background:var(--panel)}
+.prName{display:flex;flex-direction:column;align-items:center;gap:6px}
+.prName img{width:48px;height:48px;object-fit:contain}
+.prName b{font-weight:600;font-size:13px}
+#modDlg{width:min(1000px,94vw);max-width:94vw;padding:16px;box-sizing:border-box;overflow:hidden}
+.modwrap{width:100%;min-width:0;box-sizing:border-box;display:grid;gap:10px;overflow:hidden}
+.modHead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.modHead h2{margin:0}
+.modCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;min-height:0;max-height:70vh}
+.modCurCol{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0;min-width:0}
+.modAddCol{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:8px;min-height:0;min-width:0}
+.modCurCol h3,.modAddCol h3{margin:0;font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.modCur{display:grid;gap:8px;align-content:start;overflow-y:auto;overflow-x:hidden;min-height:0;padding-right:4px}
+.modCard{border:1px solid var(--line);border-left:3px solid #7d8c99;border-radius:8px;padding:8px 10px;display:grid;gap:6px;min-width:0}
+.modCard.pre{border-left-color:#4aa3ff}
+.modCard.suf{border-left-color:#c9a24a}
+.modTag{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.modLine{font-size:14px;overflow-wrap:anywhere}
+.modVals{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.modVals input{width:86px}
+.modRange{color:var(--dim);font-size:11px}
+.modRm{justify-self:start;font-size:12px}
+.modEmpty{color:var(--dim)}
+.modFilter{display:flex;gap:6px;flex-wrap:wrap}
+.modFilter button.on{border-color:var(--gold);color:var(--gold)}
+.modList{display:grid;gap:6px;align-content:start;overflow-y:auto;overflow-x:hidden;min-height:0;padding-right:4px}
+.modOpt{display:grid;gap:2px;text-align:left;width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.modOpt:hover:not(:disabled){border-color:var(--gold)}
+.modOpt:disabled,.modOpt.full{opacity:.45;cursor:not-allowed}
+.moTxt{font-size:13px;overflow-wrap:anywhere}
+.modOpt small{color:var(--dim);font-size:11px}
+.budgetBar{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:6px 0}
+.bSeg{display:grid;gap:2px;min-width:118px;padding:6px 10px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:6px;background:transparent;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.bSeg.on{background:rgba(255,255,255,.07);border-color:var(--c)}
+.bSeg.over b{color:#e06060}
+.bLbl{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.bSeg b{font-size:15px;font-weight:600}
+.bAsc{align-self:center;color:#a77bd6;font-size:12px;margin-left:6px}
+.priceBase{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.priceBase img{width:20px;height:20px;object-fit:contain;margin-right:4px}
+.pcard{display:grid;justify-items:center;gap:4px;text-align:center;border:1px solid var(--line);border-radius:10px;padding:12px 8px;background:var(--panel);min-width:0}
+.pcard .pcImg{width:56px;height:56px;max-width:none;max-height:none;object-fit:contain;display:block}
+.pcName{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.pcVal{font-size:22px;font-weight:600;color:var(--gold)}
+.pcUnit,.pcVol{color:var(--dim);font-size:11px}
+.wsetBar{display:flex;align-items:center;justify-content:center;gap:24px;margin-bottom:8px;flex-wrap:wrap}
+.wsGrp{display:flex;align-items:center;gap:6px}
+.wsLbl{color:var(--dim);font-size:12px}
+.wsBtn{border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+.wsBtn.on{border-color:var(--gold);color:var(--gold)}
+.gtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 8px}
+.gnum{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.gmain{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center}
+.gmain img{width:56px;height:56px;object-fit:contain;border-radius:6px;background:var(--line)}
+.gmain .gicon{width:56px;height:56px}
+.gmeta{display:grid;gap:2px;min-width:0}
+.gmeta b{font-size:16px;font-weight:600}
+.gmeta small{color:var(--dim)}
+.gmiss b,.gmiss small{color:#e0a060}
+.glabel{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.gtile{display:grid;grid-template-columns:32px 1fr;gap:8px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:5px 7px;min-width:0}
+.gtile img{width:32px;height:32px;object-fit:contain;border-radius:4px;background:var(--line)}
+.gtile .gicon{width:32px;height:32px}
+.gtname{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gtile.gmiss{border-style:dashed;border-color:#e0a060}
+.gres{display:grid;grid-template-columns:40px 1fr auto auto;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.gres img{max-height:36px;max-width:36px}
+.gres .gtitle small{color:var(--dim)}
+.notesview{display:grid;gap:8px}
+.ncard{background:var(--panel);border-left:3px solid var(--gold);border-radius:6px;padding:8px 12px}
+.ncard p{margin:2px 0}
+.ncard ul{margin:2px 0 2px 18px;padding:0}
+#treeCanvas{min-height:0}
+#tUndo:not(:disabled){border-color:var(--gold)}
+.srcLine{color:var(--dim);font-size:12px;margin:4px 0 10px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bblk{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.bblk .bt{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.bblk .bv{font-size:22px;font-weight:600}
+.bblk button{margin-top:auto;align-self:flex-start}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-size:12px;color:var(--dim)}
+.hubopt{padding:4px 6px;border-radius:4px;border:1px solid var(--line);margin:3px 0}
+.hubopt.on{border-color:var(--gold);color:var(--gold)}
+.paperdoll{grid-template-columns:150px 76px 150px 76px 150px;grid-template-rows:150px 120px 120px 112px 120px;gap:6px}
+.pslot{background:linear-gradient(180deg,#27343e 0%,#151c22 100%);border:1px solid #3c4a54;border-radius:3px;padding:8px 6px 6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.pslot.filled{border-color:#d8c25a}
+.pslot.unique{border-color:#c0702a;box-shadow:inset 0 0 0 1px rgba(192,112,42,.35)}
+.pslot.narrow{padding:6px 4px 4px}
+.pslot .plbl{top:4px;left:6px;color:#7f8c96;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.pslot img{max-height:100%;max-width:92%;object-fit:contain;flex:1 1 auto;min-height:0}
+.pslot .pname{font-size:12px;color:#d3dbe1;max-width:100%}
+.pslot.narrow img{max-height:58px}
+.tip.poe{background:linear-gradient(180deg,#0d0d0d,#0a0a0a);border:1px solid #4d4232;border-radius:2px;padding:0;max-width:360px;box-shadow:0 8px 24px rgba(0,0,0,.6);gap:0}
+.tip.poe .tn{background:linear-gradient(180deg,#1b1b1b,#0c0c0c);text-align:center;padding:9px 12px 4px;color:#e4c76a;font:17px Georgia,serif;border-bottom:none}
+.tip.poe .tk{text-align:center;color:#9d937e;font-size:12px;padding:0 10px 8px;border-bottom:1px solid #3a3224}
+.tip.poe .tbody{padding:8px 12px;text-align:center;gap:3px}
+.tip.poe .tbody div{color:#8a8aff;font-size:13px}
+.tip.poe .ts{padding:7px 12px;border-top:1px solid #262626;color:#c4ab5e;font-size:12px;text-align:center}
+.tip.poe .hubopt{border:none;margin:0;padding:6px 12px;color:#8a8aff;text-align:center}
+.tip.poe .hubopt.on{color:#e4c76a;background:rgba(228,199,106,.08)}.pslot{position:relative}
+.pslot img{margin-bottom:0}
+.pslot .plbl,.pslot .pname{display:none}
+.pslot .pname{position:absolute;bottom:4px;left:4px;right:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gtip{padding:0;min-width:240px;max-width:380px}
+.ttHdr{display:grid;grid-template-columns:auto 1fr auto;align-items:stretch;min-height:40px}
+.ttHdr img{height:40px;width:auto;display:block}
+.ttMid{background-repeat:repeat-x;background-size:auto 100%;background-position:center;display:flex;align-items:center;justify-content:center;padding:0 6px;min-height:40px}
+.ttTitle{font:16px Georgia,serif;text-align:center;color:#e4c76a}
+.ttPlain{padding:8px 12px 4px}
+.ttSec{padding:6px 12px}
+.ttSec.center{text-align:center}
+.ttLine{white-space:pre-wrap;font-size:13px;line-height:1.4;color:#8a8aff}
+.ttLine.on{color:#e4c76a}
+.ttSep{height:1px;margin:2px 12px;background:linear-gradient(90deg,transparent,#5a4b33,transparent)}
+.keyw{text-decoration:underline dotted}
+</style></head><body>
+
+<header class="top">
+ <button id="toggleSide" class="ico" title="Список билдов">☰</button>
+ <h1>PoE2 Helper</h1>
+ <nav class="row" style="gap:4px">
+  <button class="nv on" data-view="build">Билды</button>
+  <button class="nv" data-view="tools">Инструменты</button>
+  <button class="nv" data-view="craft">Крафт</button>
+  <button class="nv" data-view="data">Данные</button>
+  <button class="nv" data-view="settings">Настройки</button>
+ </nav>
+ <span class="sp"></span><small id="flash"></small>
+ <button id="toggleAgent">Помощник</button>
+</header>
+
+<div class="shell">
+ <aside class="side on" id="side">
+  <div id="groups" style="display:grid;gap:12px"></div>
+  <div class="sideadd">
+   <details class="addMenu">
+    <summary class="addBtn">+ Добавить билд</summary>
+    <div class="addList">
+     <button id="addOwn">Свой билд (импорт PoB)</button>
+     <button id="addScratch">Билд с нуля</button>
+     <button id="addForeign">Чужой билд (импорт PoB)</button>
+     <button id="bpImport">Файл .build (Build Planner)</button>
+     <button id="bpFolder">Папка игры (все стадии)</button>
+     <button id="importJson">Файл билда (JSON)</button>
+     <button disabled title="Появится позже">От создателей (скоро)</button>
+    </div>
+   </details>
+   <input type="file" id="bpFile" accept=".build,.json" hidden>
+   <input type="file" id="fileJson" accept=".json" hidden>
+  </div>
+ </aside>
+
+ <main id="content">
+  <!-- Билд -->
+  <section class="view on" id="view-build">
+   <nav class="subnav" id="subnav">
+    <button class="on" data-tab="overview">Обзор</button>
+    <button data-tab="slots">Снаряжение</button>
+    <button data-tab="gems">Камни</button>
+    <button data-tab="stages">Прокачка</button>
+    <button data-tab="tree">Дерево</button>
+    <button data-tab="notes">Заметки</button>
+   </nav>
+
+   <div class="tab on" id="tab-overview">
+    <div class="coverCard card" id="cover">
+  <div class="coverArt"><img id="coverImg" alt=""></div>
+  <div class="coverInfo">
+   <small class="kicker" id="cKick"></small>
+   <h1 id="cTitle"></h1>
+   <div class="coverBy" id="cBy"></div>
+   <div class="coverMeta" id="cMeta"></div>
+  </div>
+ </div>
+ <details class="card paramsCard"><summary>Параметры билда</summary>
+  <label>Название<input id="name"></label>
+  <label>Ссылка на гайд<input id="link" placeholder="необязательно"></label>
+  <label>Уровень персонажа<input id="lvl" type="number" min="1" max="100" placeholder="не указан"></label>
+  <label>Группа
+   <select id="group"><option value="own">Мои</option><option value="scratch">С нуля</option><option value="foreign">Чужие</option></select>
+  </label>
+ </details>
+ <div class="card">
+     <h3>Сводка</h3>
+     <output id="sumOut"></output>
+     <div class="row">
+      <button id="dup">Дублировать</button>
+      <button id="exp">Экспорт JSON</button><button id="bpExport">Экспорт в Build Planner</button>
+      <button id="delBuild">Удалить билд</button>
+     </div>
+    </div>
+   </div>
+
+   <div class="tab" id="tab-slots">
+    <div class="card">
+     <h2>Снаряжение</h2>
+     <div class="stageBar" id="slotStage"></div>
+     <div class="wsetBar" id="wsetBar"></div>
+     <div class="paperdoll" id="slots"></div>
+     
+     <small id="eqNote"></small>
+     <small id="db">Загружаю базу предметов…</small>
+    </div>
+   <div class="card">
+     <h2>Разбор предмета из игры</h2>
+     <small>Скопируйте предмет в игре (Ctrl+C) и вставьте сюда: увидите уровень предмета, основу и моды.</small>
+     <textarea id="itemPaste" rows="6" placeholder="Текст предмета из игры"></textarea>
+     <div id="itemOut" style="display:grid;gap:2px"></div>
+    </div>
+</div>
+
+   <div class="tab" id="tab-gems">
+    <div class="card">
+     <h2>Камни</h2>
+     <input id="gsearch" placeholder="Поиск камня (название на английском)">
+     <div id="gfound"></div>
+     <div class="gview" id="gview"></div>
+     <details><summary>Редактировать текстом</summary><textarea id="gems" rows="6" placeholder="Один сетап на строку: умение + поддержки"></textarea></details>
+    </div>
+   </div>
+
+   <div class="tab" id="tab-stages">
+    <div class="card">
+     <h2>Этапы прокачки</h2>
+     <div id="stages" style="display:grid;gap:6px"></div>
+     <div><button id="addStage">+ Этап</button></div>
+    </div>
+   </div>
+
+   <div class="tab tree" id="tab-tree">
+    <div class="stageBar" id="treeStage"></div>
+    <div class="treebar">
+     <select id="tClass" aria-label="Класс"></select>
+     <select id="tAsc" aria-label="Асценданси"></select>
+     <label style="display:flex;align-items:center;gap:6px">Всего очков <input id="tTotal" type="number" min="0"></label>
+     <button id="tUndo" disabled title="Отменить последнее действие (Ctrl+Z)">↶ Отменить</button>
+     <button id="tReset">Сбросить узлы</button>
+     <select id="tPaint" hidden aria-label="Набор оружия для выбора узлов"><option value="0">Выбор: основа</option><option value="1">Выбор: набор оружия 1</option><option value="2">Выбор: набор оружия 2</option></select>
+     <div class="budgetBar" id="tBudget"></div>
+     <small id="tInfo"></small>
+     <small id="tMsg" style="color:var(--warn)"></small>
+    </div>
+    <small id="treeNote"></small>
+    <canvas id="treeCanvas" aria-label="Дерево пассивок"></canvas>
+   </div>
+
+   <div class="tab" id="tab-notes">
+    <div class="card">
+     <h2>Заметки</h2>
+     <div id="notesView" class="notesview"></div>
+     <button id="notesEdit">Редактировать</button>
+     <div id="notesBox" hidden><textarea id="notes" rows="14" placeholder="Заметки, порядок пассивок, что купить"></textarea></div>
+    </div>
+   </div>
+  </section>
+
+  <!-- Инструменты: не зависят от билда -->
+  <section class="view" id="view-tools">
+   <div class="grid2">
+    <div class="card">
+     <h2>Урон в секунду</h2>
+     <label>Средний удар<input id="hit" type="number" value="500"></label>
+     <label>Атак или кастов в секунду<input id="aps" type="number" value="1.5"></label>
+     <label>Шанс крита, %<input id="cc" type="number" value="20"></label>
+     <label>Бонус крит. урона, %<input id="cb" type="number" value="100"></label>
+     <output id="dpsOut"></output>
+    </div>
+   </div>
+   <div class="card">
+    <h2>Цены валют</h2>
+    <small id="priceInfo"></small>
+    <div class="row"><button id="priceRefresh">Обновить цены</button></div>
+    <div id="priceBase" class="priceBase"></div>
+    <div id="priceTable"></div>
+   </div>
+   <div class="card">
+    <h2>Сравнение билдов</h2>
+    <div class="row"><select id="cA" aria-label="Первый билд"></select><select id="cB" aria-label="Второй билд"></select></div>
+    <div id="cmpOut"></div>
+   </div>
+  </section>
+
+  <!-- Данные: источники и актуальность -->
+    <section class="view" id="view-craft">
+  <div class="card">
+   <h2>Крафт предметов</h2>
+   <small>Как пользоваться: 1) выберите базу слева; 2) отметьте в списках моды, которые хотите получить (это цель); 3) в блоке «Цель» видно шанс каждого мода за один бросок и ожидаемое число бросков. Шансы считаются по весам основы и уровню предмета, без групп модов и валют.</small>
+  </div>
+  <div class="craftWrap">
+   <div class="card cBasesCard">
+    <h3>1. База</h3>
+    <input id="cFind" placeholder="Поиск базы">
+    <div class="cchips" id="cClasses"></div>
+    <div class="bcGrid" id="cBases"></div>
+   </div>
+   <div class="card cModsCard">
+    <h3>2. Основа и моды</h3>
+    <div id="cSel" class="cSel"></div>
+    <div class="cFilterRow"><input id="cFilter" placeholder="Фильтр по тексту мода"></div>
+    <div class="cCols">
+     <div><h4>Префиксы</h4><div class="modlist" id="cPre"></div></div>
+     <div><h4>Суффиксы</h4><div class="modlist" id="cSuf"></div></div>
+    </div>
+   </div>
+   <div class="card cTargetCard">
+    <h3>3. Цель</h3>
+    <div class="row"><label>Бросков (N)<input id="cN" type="number" value="10"></label></div>
+    <div id="cTarget" class="cTargetList"></div>
+    <small id="cOdds"></small>
+   </div>
+  </div>
+</section>
+
+  <section class="view" id="view-data">
+   <div class="card">
+    <h2>Источники данных</h2>
+    <div id="dataList" style="display:grid;gap:8px"></div>
+    <div class="row">
+     <button id="dataCheck">Проверить обновления</button>
+     <button id="dataFull">Загрузить всё заново</button>
+    </div>
+    <small>Проверка сравнивает версии с источниками: дату изменения файла RePoE и последний коммит репозитория дерева. Цены обновляются по кнопке во вкладке «Инструменты» и сами раз в час.</small>
+   </div>
+  </section>
+
+  <!-- Настройки -->
+  <section class="view" id="view-settings">
+   <div class="card">
+    <h2>Интерфейс</h2>
+    <label>Тема<select id="theme"><option value="system">Как в системе</option><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
+    <label>Масштаб интерфейса: <output id="uiZoomVal"></output><input type="range" id="uiZoom" min="60" max="180" step="10"></label>
+    <label>Размер узлов дерева: <output id="nodeScaleVal"></output><input type="range" id="nodeScale" min="1" max="3" step="0.1"></label>
+    <div class="row"><button id="fsBtn">Полный экран (F11)</button><button id="resetUi">Сбросить настройки интерфейса</button></div>
+    <small>Ctrl + и Ctrl − меняют масштаб, Ctrl 0 сбрасывает его.</small>
+   </div>
+   <div class="card">
+    <h2>Помощник (агент)</h2>
+    <label>Провайдер
+     <select id="prov"><option value="claude">Claude (Anthropic)</option><option value="openai">OpenAI (GPT / Codex)</option></select>
+    </label>
+    <label>API-ключ<input id="key" type="password" autocomplete="off"></label>
+    <label id="rememberWrap" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="remember"> Запомнить ключ в системном хранилище Windows</label>
+    <div class="row">
+     <label style="flex:1">Модель<select id="model"></select></label>
+     <button id="loadModels">Загрузить список моделей</button>
+    </div>
+    <small id="modelStatus"></small>
+    <small>В браузере ключ живёт только в памяти. В приложении его можно запомнить. Вход через локальный CLI пока не реализован (этап 8).</small>
+   </div>
+  </section>
+ </main>
+
+ <aside class="agent" id="agent">
+  <div id="log" aria-live="polite"><div class="msg">Привет! Спрашивайте что угодно: про билд, дерево, предметы или цены.</div></div>
+  <small id="usage"></small>
+  <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="attachBuild"> Всегда прикреплять текущий билд</label>
+  <textarea id="q" rows="3" aria-label="Вопрос"></textarea>
+  <button id="send">Отправить</button>
+ </aside>
+</div>
+
+<dialog id="modDlg"><div class="modwrap">
+ <div class="modHead"><h2 id="modTitle"></h2><button id="modDone">Готово</button></div>
+ <small id="modNote"></small>
+ <div class="modCols">
+  <section class="modCurCol"><h3>Моды предмета</h3><div id="modCur" class="modCur"></div><small id="modLimit"></small></section>
+  <section class="modAddCol"><h3>Добавить мод</h3>
+   <input id="modFind" placeholder="Поиск по тексту мода">
+   <div class="modFilter"><button data-f="all" class="on">Все</button><button data-f="Prefix">Префиксы</button><button data-f="Suffix">Суффиксы</button></div>
+   <div id="modList" class="modList"></div>
+  </section>
+ </div>
+</div></dialog>
+<dialog id="pickDlg"><div class="pickwrap">
+ <h2 id="slotName"></h2>
+ <div class="row"><button id="modBtn" hidden>Моды предмета</button></div>
+ <div class="row"><input id="find" placeholder="Поиск по названию (на английском)"><select id="pickFilter" aria-label="Тип"><option value="all">Все</option><option value="unique">Уникальные</option><option value="base">Базовые</option></select></div>
+ <div id="found" class="pickgrid"></div>
+ <details><summary>Вставить предмет из игры (Ctrl+C)</summary>
+  <textarea id="paste" rows="4" placeholder="Текст предмета из игры"></textarea>
+  <div class="row"><button id="usePaste">Вставить</button></div>
+ </details>
+ <div class="row"><button id="clear">Очистить слот</button><button id="close">Закрыть</button></div>
+</div></dialog>
+
+<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" placeholder="Код Path of Building (целиком)"></textarea><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const TAURI=!!window.__TAURI__,invoke=TAURI?window.__TAURI__.core.invoke:null;
+const LEAGUE="Conquerors of Wraeclast";
+const DATA="https://repoe-fork.github.io/poe2/",IMG="https://image.ggpk.exposed/poe2/",PRICE_URL="https://poe.ninja/poe2/api/economy/exchange/current/overview";
+const TREE_URL="https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/main/data.json";
+const FIXED_SLOTS=["Helmet","Body Armour","Gloves","Boots","Amulet","Ring 1","Ring 2","Belt"];
+// Два набора оружия: Weapon N + Offhand N (как в Build Planner: Weapon1/Offhand1, Weapon2/Offhand2)
+const ALL_SLOTS=["Weapon 1","Offhand 1","Weapon 2","Offhand 2",...FIXED_SLOTS];
+// Слоты активного набора: два оружия выбранного набора и остальные слоты
+// Один переключатель набора оружия: b.wset = 1 или 2, меняет оружие и вторую руку вместе (как на Maxroll)
+function wsOf(b){return b.wset===2?2:1}
+function curSlots(b){const n=wsOf(b);return [`Weapon ${n}`,`Offhand ${n}`,...FIXED_SLOTS]}
+// Импорт PoB: в PoB вторая рука названа "Weapon 2", а набор 2 — "Weapon 1 Swap" / "Weapon 2 Swap"
+const POB_SLOTS=[["Weapon 1","Weapon 1"],["Offhand 1","Weapon 2"],["Weapon 2","Weapon 1 Swap"],["Offhand 2","Weapon 2 Swap"],...FIXED_SLOTS.map(x=>[x,x])];
+const GROUPS=[["own","Мои билды"],["scratch","Билды с нуля"],["foreign","Чужие билды"],["creators","От создателей"]];
+const GEAR=new Set(["Helmet","Body Armour","Gloves","Boots","Belt","Amulet","Ring","One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe","One Hand Mace","Two Hand Mace","Spear","Claw","Dagger","Warstaff","Flail","Wand","Staff","Bow","Crossbow","Sceptre","TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Mace","Sword"]);
+const RAD={s:60,m:110,n:150,k:260,j:170};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const blank=(name,group="scratch")=>({id:uid(),name,group,cls:"",link:"",gems:"",notes:"",items:{},stages:[],tree:{cls:null,asc:"",nodes:[],total:0}});
+const el=(tag,text="",cls="")=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;return e};
+const IMG_MEM=new Map();
+function imgSrc(url){if(!TAURI)return Promise.resolve(url);
+ if(!IMG_MEM.has(url))IMG_MEM.set(url,invoke("img_cache",{url}).catch(()=>url));
+ return IMG_MEM.get(url)}
+// Предзагрузка всех картинок базы и камней в фоне: один раз на старте, пачками по 48 (Rust качает по 8 параллельно)
+async function prefetchImages(){if(!TAURI||!DB.length)return;
+ const set=new Set();DB.forEach(d=>d.img&&set.add(d.img));GEMS.forEach(g=>g.icon&&set.add(g.icon));
+ const list=[...set].filter(u=>/^https:\/\/(image\.ggpk\.exposed|assets\.poe\.ninja)\//.test(u));
+ let done=0;
+ for(let i=0;i<list.length;i+=48){try{await invoke("img_prefetch",{urls:list.slice(i,i+48)})}catch(e){console.warn("prefetch",e)}
+  done=Math.min(list.length,i+48);flash(`Картинки: ${done} из ${list.length}`)}
+ flash(`Картинки загружены: ${list.length}`)}
+const pic=src=>{const i=el("img");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();imgSrc(src).then(u=>{i.src=u});return i};
+const timeout=(p,ms=6000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("таймаут")),ms))]);
+const flash=t=>{$("#flash").textContent=t};
+async function fetchJSON(n){const r=await fetch(DATA+n+".min.json");if(!r.ok)throw new Error(n+": HTTP "+r.status);return r.json()}
+async function getJSON(url,headers={}){const r=await fetch(url,{headers});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.message||("HTTP "+r.status));return d}
+
+// ---------- Хранилище ----------
+// Десктоп: JSON-файлы через Rust. Браузер: IndexedDB (больше лимита localStorage).
+const idb={db:null,open(){return this.db??=new Promise((res,rej)=>{const r=indexedDB.open("poe2h",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(this.db=r.result);r.onerror=()=>rej(r.error)})},
+ async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
+ async set(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}};
+const DS={
+ async get(n){if(TAURI){const s=await invoke("store_read",{name:n});return s?JSON.parse(s):null}return timeout(idb.get(n)).catch(()=>null)},
+ async set(n,v){if(TAURI)return invoke("store_write",{name:n,data:JSON.stringify(v)});return timeout(idb.set(n,v)).catch(()=>{})}};
+
+// ---------- Состояние ----------
+let S={builds:[blank("Мой билд")],cur:0,view:"build",tab:"overview"};
+let SET={provider:"claude",model:"claude-sonnet-5-5",models:{claude:[],openai:[]},remember:false,theme:"system",uiZoom:100,nodeScale:1.6};
+let KEY="",MAN={},DB=[],GEMS=[],GEMMAP=new Map(),TREE=null,ADJ=null;
+let treeCls=0,treeAsc="",allocSet=new Set(),drag=null,dragMoved=false;
+let sureId=null,impGroup="own",usage={in:0,out:0},busy=false,lastPriceReq=0;
+const B=()=>S.builds[S.cur];
+function migrate(b){b.id=b.id||uid();b.variants=b.variants||[];b.group=b.group||"scratch";b.items=b.items||{};b.stages=b.stages||[];b.gems=b.gems||"";b.notes=b.notes||"";
+ b.tree=Object.assign({cls:null,asc:"",nodes:[],total:0},b.tree||{});if(!Array.isArray(b.tree.nodes))b.tree.nodes=[]}
+function save(){if(TAURI)invoke("store_write",{name:"builds",data:JSON.stringify(S)}).catch(e=>flash("Не записан файл билдов: "+e));
+ else try{localStorage.setItem("poe2h",JSON.stringify(S))}catch(e){flash("Не удалось сохранить")}}
+function saveSettings(){const v={provider:SET.provider,model:SET.model,models:SET.models,remember:SET.remember,theme:SET.theme,uiZoom:SET.uiZoom,nodeScale:SET.nodeScale};
+ if(TAURI)invoke("store_write",{name:"settings",data:JSON.stringify(v)}).catch(()=>{});else localStorage.setItem("poe2h_settings",JSON.stringify(v))}
+async function loadState(){let raw=null;try{raw=TAURI?await invoke("store_read",{name:"builds"}):localStorage.getItem("poe2h")}catch(e){}
+ let p=null;try{p=raw?JSON.parse(raw):null}catch(e){}
+ if(p&&Array.isArray(p.builds)&&p.builds.length)S=p;
+ S.builds.forEach(migrate);S.cur=Math.min(Math.max(0,S.cur||0),S.builds.length-1);S.view=S.view||"build";S.tab=S.tab||"overview"}
+async function loadSettings(){try{const raw=TAURI?await invoke("store_read",{name:"settings"}):localStorage.getItem("poe2h_settings");if(raw)SET=Object.assign(SET,JSON.parse(raw))}catch(e){}
+ if(TAURI&&SET.remember)KEY=await invoke("load_key",{provider:SET.provider}).catch(()=>"")}
+
+// ---------- Данные: загрузка, кэш, версии ----------
+const pickItems=(o,unique)=>Object.values(o).filter(v=>v.name&&GEAR.has(v.item_class)&&v.visual_identity?.dds_file&&v.release_state!=="unreleased").map(v=>({name:v.name,unique,cls:v.item_class,img:IMG+v.visual_identity.dds_file+"?format=png"}));
+function applyRepoe(r){DB=r.items;GEMS=r.gems;GEMMAP=new Map(GEMS.map(g=>[g.name.toLowerCase(),g]));if(r.mods)MODS=r.mods;if(r.bases)BASES=r.bases;if(typeof indexBP==="function")indexBP()}
+function compactMods(raw){return Object.entries(raw).filter(([k,v])=>v.domain==="item"&&(v.generation_type==="prefix"||v.generation_type==="suffix"))
+ .map(([k,v])=>({id:k,name:v.name||"",gen:v.generation_type,rl:v.required_level||0,sw:(v.spawn_weights||[]).map(x=>[x.tag,x.weight]),text:(v.text||"").replace(/\[([^\]|]+)\|?([^\]]*)\]/g,(_,a,b)=>b||a)}))}
+function compactBases(b){return Object.values(b).filter(v=>v.name&&GEAR.has(v.item_class)&&v.release_state!=="unreleased").map(v=>({name:v.name,cls:v.item_class,tags:v.tags||[],dl:v.drop_level||0}))}
+function gemTip(gm){return `${gm.name}\n${[gm.t,gm.c].filter(Boolean).join(" · ")}${gm.sup&&gm.sup.length?"\nРекомендуемые поддержки: "+gm.sup.slice(0,8).join(", "):""}`}
+async function loadCached(){const r=await DS.get("repoe");if(r&&r.items)applyRepoe(r);MAN=(await DS.get("manifest"))||{}}
+async function refreshData(force){
+ flash("Проверяю данные…");const errs=[];
+ try{let rv=null;try{const h=await timeout(fetch(DATA+"base_items.min.json",{method:"HEAD"}),8000);rv=h.ok?h.headers.get("last-modified"):null}catch(e){}
+  if(force||!DB.length||!MODS.length||!GEMS.some(g=>g.seg)||!MAN.repoe||(rv&&MAN.repoe.version!==rv)){
+   const [u,b,g]=await Promise.all([fetchJSON("uniques"),fetchJSON("base_items"),fetchJSON("skill_gems")]);
+   const supName={};Object.values(g).forEach(x=>{if(x.base_item?.id&&x.base_item?.display_name)supName[x.base_item.id]=x.base_item.display_name});
+   const MODSRAW=await fetchJSON("mods");
+   const r={mods:compactMods(MODSRAW),bases:compactBases(b),items:[...pickItems(u,true),...pickItems(b,false)],
+    gems:Object.values(g).filter(x=>x.base_item?.display_name&&x.icon_dds_file&&x.base_item.release_state!=="unreleased").map(x=>({name:x.base_item.display_name,icon:IMG+x.icon_dds_file+"?format=png",seg:segOf(x.base_item.id),t:x.gem_type||"",c:x.color||"",sup:(x.recommended_supports||[]).map(id=>supName[id]).filter(Boolean)}))};
+   applyRepoe(r);await DS.set("repoe",r);MAN.repoe={version:rv||"",at:Date.now()}}}
+ catch(e){errs.push("база RePoE: "+e.message)}
+ await DS.set("manifest",MAN);
+ renderData();renderAll();
+ flash(errs.length?"Не всё обновилось: "+errs.join("; "):"Данные актуальны");}
+// ---------- Навигация ----------
+function setView(v){S.view=v;$$(".view").forEach(x=>x.classList.toggle("on",x.id==="view-"+v));$$(".nv").forEach(x=>x.classList.toggle("on",x.dataset.view===v));
+ if(v==="tools")renderTools();if(v==="craft")renderCraft();if(v==="data")renderData();if(v==="settings")renderSettings();save()}
+function setTab(t){S.tab=t;$$("#subnav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===t));$$(".tab").forEach(x=>x.classList.toggle("on",x.id==="tab-"+t));
+ if(t==="tree")renderTree({fit:true});save()}
+$$(".nv").forEach(b=>b.onclick=()=>setView(b.dataset.view));
+$$("#subnav button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+$("#toggleSide").onclick=()=>$("#side").classList.toggle("on");
+$("#toggleAgent").onclick=()=>$("#agent").classList.toggle("on");
+
+// ---------- Сайдбар: билды по группам ----------
+function renderSide(){const box=$("#groups");box.textContent="";
+ GROUPS.forEach(([key,title])=>{const g=el("div","","grp");g.append(el("h3",title));
+  if(key==="creators"){g.append(el("small","Появится позже"));box.append(g);return}
+  S.builds.forEach((b,i)=>{if(b.group!==key)return;
+   const row=el("div","","bl");const n=el("button",b.name||"Без названия","name"+(i===S.cur?" on":""));
+   n.onclick=()=>{S.cur=i;setView("build");setTab(S.tab);renderAll();save()};
+   const x=el("button",sureId===b.id?"Удалить?":"×","x");x.title="Удалить билд";
+   x.onclick=()=>{if(sureId!==b.id){sureId=b.id;renderSide();return}deleteBuild(i)};
+   row.append(n,x);g.append(row)});
+  if(!g.querySelector(".bl"))g.append(el("small","пусто"));
+  box.append(g)})}
+function deleteBuild(i){S.builds.splice(i,1);if(!S.builds.length)S.builds.push(blank("Мой билд"));
+ if(i<S.cur)S.cur--;S.cur=Math.min(Math.max(0,S.cur),S.builds.length-1);sureId=null;save();renderAll()}
+function addBuild(b){S.builds.push(b);S.cur=S.builds.length-1;sureId=null;setView("build");setTab("overview");renderAll();save()}
+$("#addScratch").onclick=()=>addBuild(blank("Билд "+(S.builds.length+1),"scratch"));
+$("#addOwn").onclick=()=>openImport("own");
+$("#addForeign").onclick=()=>openImport("foreign");
+$("#importJson").onclick=()=>$("#fileJson").click();
+$("#fileJson").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const b=JSON.parse(await f.text());if(!b||typeof b.name!=="string"||!b.items||typeof b.items!=="object")throw new Error("формат");
+  const c=Object.assign(blank(b.name,b.group&&b.group!=="creators"?b.group:"foreign"),b);migrate(c);addBuild(c);flash("Билд импортирован")}
+ catch(err){flash("Файл не похож на билд PoE2 Helper")}
+ e.target.value=""};
+
+// ---------- Обзор билда ----------
+// Обложка билда (как на Maxroll): портрет класса, название, автор, класс, лига, дата обновления, ссылка на гайд
+// Кадрирует портрет по его непрозрачной области: эмблема с прозрачным полем становится крупной и заполняет квадрат
+function fitArt(img){try{const W=img.naturalWidth,H=img.naturalHeight;if(!W||!H)return;const c=document.createElement("canvas");c.width=W;c.height=H;
+ const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0);const d=x.getImageData(0,0,W,H).data;
+ let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y+=2)for(let i=0;i<W;i+=2){const o=(y*W+i)*4;if(d[o+3]>24&&d[o]+d[o+1]+d[o+2]>30){if(i<x0)x0=i;if(i>x1)x1=i;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(x1<0)return;const bw=(x1-x0)/W,bh=(y1-y0)/H,k=Math.max(bw,bh);if(k>0.97)return;
+ img.style.transformOrigin=`${((x0+x1)/2/W*100).toFixed(2)}% ${((y0+y1)/2/H*100).toFixed(2)}%`;img.style.transform=`scale(${(1/k).toFixed(3)})`}catch(e){}}
+function renderCover(b){const cls=TREE&&TREE.classes.find(c=>c.id===b.tree.cls);
+ const ascName=(CLS_JSON||[]).flatMap(c=>c.ascendancies||[]).find(a=>a.id===b.tree.asc)?.name||"";
+ // Арт как у Maxroll: портрет асценданси (если выбран), иначе класса; заполняет квадрат целиком
+ const ascObj=(CLS_JSON||[]).flatMap(c=>c.ascendancies||[]).find(a=>a.id===b.tree.asc);
+ const pn=(ascObj&&ascObj.portrait)||(cls&&cls.portrait);
+ const img=$("#coverImg");img.hidden=!pn;img.style.transform="";img.src=pn?TREE_BASE+"centre/"+pn+".png":"";
+ img.onload=()=>fitArt(img);if(img.complete&&img.naturalWidth)fitArt(img);
+ $("#cTitle").textContent=b.name||"Билд";
+ $("#cKick").textContent=`${SRC_RU[b.source]||"Билд"} · лига ${LEAGUE}`;
+ $("#cBy").textContent=b.author?`от ${b.author}`:"автор не указан";
+ const meta=$("#cMeta");meta.textContent="";
+ [cls?cls.name:"",ascName,b.level?`Уровень ${b.level}`:"",b.updated?`Обновлён ${new Date(b.updated*1000).toLocaleDateString("ru")}`:""].filter(Boolean).forEach(t=>meta.append(el("span",t,"coverTag")));
+ if(b.link){const a=el("a","Гайд","coverTag");a.href=b.link;a.target="_blank";a.rel="noopener";meta.append(a)}}
+function renderOverview(){const b=B();
+ $("#name").value=b.name||"";$("#link").value=b.link||"";$("#lvl").value=b.level||"";$("#group").value=b.group;
+ const lines=(b.gems||"").split("\n").filter(l=>l.trim()).length,items=curSlots(b).filter(s=>b.items[s]||(b.slotHints||{})[s]).length;
+ const t=countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws);
+ renderSumChips(b,items,lines,t);renderCover(b);
+ $("#delBuild").textContent=sureId===b.id?"Точно удалить?":"Удалить билд"}
+$("#name").oninput=e=>{B().name=e.target.value;save();renderSide()};
+$("#lvl").oninput=e=>{B().level=+e.target.value||undefined;save();renderCover(B())};
+$("#link").oninput=e=>{B().link=e.target.value;save()};
+$("#group").onchange=e=>{B().group=e.target.value;save();renderSide()};
+$("#dup").onclick=()=>{const c=JSON.parse(JSON.stringify(B()));c.id=uid();c.name=(B().name||"Билд")+" (копия)";addBuild(c)};
+$("#exp").onclick=()=>{const a=el("a");const url=URL.createObjectURL(new Blob([JSON.stringify(B(),null,2)],{type:"application/json"}));a.href=url;a.download=(B().name||"build").replace(/[\\/:*?"<>|]+/g,"_")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$("#delBuild").onclick=()=>{const i=S.cur;if(sureId!==B().id){sureId=B().id;renderOverview();renderSide();return}deleteBuild(i)};
+
+// ---------- Импорт PoB ----------
+function openImport(group){impGroup=group;$("#impTitle").textContent=group==="own"?"Свой билд из Path of Building":"Чужой билд из Path of Building";
+ $("#pobCode").value="";$("#impStatus").textContent="";$("#impDlg").showModal()}
+$("#impClose").onclick=()=>$("#impDlg").close();
+const itemName=text=>{const l=text.split("\n").map(s=>s.trim()).filter(Boolean),r=l.findIndex(s=>s.startsWith("Rarity:"));return{name:l[r+1]||"Предмет",text}};
+async function importPoB(raw,group){let code=raw.replace(/\s+/g,"").replace(/-/g,"+").replace(/_/g,"/");code+="=".repeat((4-code.length%4)%4);
+ const bin=atob(code),bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+ const xml=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
+ const d=new DOMParser().parseFromString(xml,"text/xml"),h=d.querySelector("Build");if(!h)throw new Error("нет Build");
+ const b=blank("Импорт PoB",group);b.source="pob";
+ b.cls=[h.getAttribute("className"),h.getAttribute("ascendClassName"),h.getAttribute("level")].filter(Boolean).join(" / ");
+ b.gems=[...d.querySelectorAll("Skill")].map(s=>[...s.querySelectorAll("Gem")].map(g=>g.getAttribute("nameSpec")).join(" + ")).filter(Boolean).join("\n");
+ const active=d.querySelector("Items")?.getAttribute("activeItemSet"),
+ set=[...d.querySelectorAll("ItemSet")].find(x=>x.getAttribute("id")===active)||d.querySelector("ItemSet")||d;
+ POB_SLOTS.forEach(([s,pn])=>{const id=set.querySelector(`Slot[name="${pn}"]`)?.getAttribute("itemId"),it=id&&id!=="0"&&d.querySelector(`Item[id="${id}"]`);if(it)b.items[s]=itemName(it.textContent.trim())});
+ // Дерево: класс, ассенданси и пассивы из <Tree><Spec nodes="...">; id узлов совпадают с id в дереве
+ const spec=d.querySelector("Tree Spec")||d.querySelector("Spec");
+ if(spec&&TREE){const ids=(spec.getAttribute("nodes")||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const cn=h.getAttribute("className"),an=h.getAttribute("ascendClassName");
+  let cls=null,asc=null;
+  for(const c of TREE.classes){const a=c.ascs.find(x=>x.name===an);if(a){cls=c;asc=a;break}}
+  if(!cls)cls=TREE.classes.find(c=>c.name===cn)||null;
+  if(cls){b.tree.cls=cls.id;if(asc)b.tree.asc=asc.id}
+  b.tree.nodes=[...new Set(ids.filter(id=>TREE.nodes[id]))];
+  b.pobSkipped=ids.length-b.tree.nodes.length}
+ return b}
+$("#impGo").onclick=async()=>{try{const b=await importPoB($("#pobCode").value,impGroup);$("#impDlg").close();addBuild(b)}
+ catch(e){$("#impStatus").textContent="Код не распознан. Скопируйте его целиком из Path of Building."}};
+
+// ---------- Снаряжение ----------
+// ---------- Снаряжение ----------
+const SLOT_POS={"Weapon 1":["1","1 / span 3"],"Helmet":["3","1"],"Body Armour":["3","2 / span 2"],"Amulet":["4","2"],"Ring 1":["2","3"],"Ring 2":["4","3"],"Gloves":["1 / span 2","4"],"Belt":["3","4"],"Boots":["4 / span 2","4"],"Weapon 2":["1","1 / span 3"],"Offhand 1":["5","1 / span 3"],"Offhand 2":["5","1 / span 3"]};
+const SLOT_RU={"Helmet":"Шлем","Amulet":"Амулет","Body Armour":"Броня","Weapon 1":"Оружие 1","Weapon 2":"Оружие 2","Offhand 1":"Вторая рука 1","Offhand 2":"Вторая рука 2","Ring 1":"Кольцо 1","Ring 2":"Кольцо 2","Belt":"Пояс","Gloves":"Перчатки","Boots":"Ботинки"};
+const WEAPON_CLS=["One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe","One Hand Mace","Two Hand Mace","Spear","Claw","Dagger","Warstaff","Flail","Wand","Staff","Bow","Crossbow","Sceptre","Mace","Sword"];
+const OFF_CLS=["TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Quiver"];
+const SLOT_CLS={"Helmet":["Helmet"],"Body Armour":["Body Armour"],"Gloves":["Gloves"],"Boots":["Boots"],"Amulet":["Amulet"],"Ring 1":["Ring"],"Ring 2":["Ring"],"Belt":["Belt"],"Weapon 1":WEAPON_CLS,"Weapon 2":WEAPON_CLS,"Offhand 1":OFF_CLS,"Offhand 2":OFF_CLS};
+const SRC_RU={bp:"Build Planner",pob:"Path of Building",json:"файл JSON"};
+// Разделы билда одной раскладкой для всех источников: строка источника и блоки с переходом в раздел
+function renderSumChips(b,items,lines,t){const box=$("#sumOut");box.textContent="";
+ box.append(el("div","Источник: "+(SRC_RU[b.source]||"с нуля"),"srcLine"));
+ const grid=el("div","","bgrid");
+ const block=(title,val,sub,tab)=>{const c=el("div","","bblk");c.append(el("div",title,"bt"),el("div",val,"bv"));
+  if(sub)c.append(el("small",sub));const go=el("button","Открыть");go.onclick=()=>setTab(tab);c.append(go);grid.append(c)};
+ block("Снаряжение",`${items}/${curSlots(b).length}`,"предметов","slots");
+ block("Дерево",TREE?String(t?t.main:0):"—",!TREE?"дерево не загружено":(t?`основа ${t.base} · набор 1 ${t.set1} · набор 2 ${t.set2}${t.asc?" · асц. "+t.asc:""}`:"очков пассивок"),"tree");
+ block("Камни",String(lines),"сетапов","gems");
+ block("Заметки",b.notes?"есть":"нет","","notes");
+ if(b.stages&&b.stages.length)block("Этапы",String(b.stages.length),"","stages");
+ box.append(grid)}
+// Фласки (5) и чармы (3): отдельные ряды под раскладкой; список выбора берётся из item-assets (локальные данные)
+const FLASK_SLOTS=[1,2].map(n=>`Flask ${n}`),CHARM_SLOTS=[1,2,3].map(n=>`Charm ${n}`);
+FLASK_SLOTS.forEach((x,i)=>{SLOT_RU[x]="Фласка "+(i+1);SLOT_CLS[x]=["Flask"]});CHARM_SLOTS.forEach((x,i)=>{SLOT_RU[x]="Чарм "+(i+1);SLOT_CLS[x]=["Charm"]});
+const isItemSlot=x=>FLASK_SLOTS.includes(x)||CHARM_SLOTS.includes(x);
+function itemPool(cls){if(!ITEMDATA)return[];return Object.entries(ITEMDATA.items).filter(([,v])=>cls.includes(v.classLabel||v.itemClass)).map(([n,v])=>({name:n,cls:v.classLabel||v.itemClass,unique:v.rarity==="unique",img:IMG+v.icon+"?format=png"}))}
+// Тултип предмета без текста (выбран из списка): базовые строки игры, без модов, только для обычных предметов
+function baseTip(it){if(!it||!TT||!ITEMDATA)return null;const v=ITEMDATA.items[it.name];if(!v||v.rarity!=="normal")return null;
+ return gameTip({kind:"item",name:it.name,item:v,mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:"normal"})}
+// Фласки и чармы в той же сетке, что и экипировка (как на Maxroll): флаконы по бокам ряда, чармы между ними, ещё три фласки ниже
+const FLASK_POS={"Flask 1":["1","5"],"Charm 1":["2","5"],"Charm 2":["3","5"],"Charm 3":["4","5"],"Flask 2":["5","5"]};
+function renderFlaskRow(b,g,RO){
+ FLASK_SLOTS.concat(CHARM_SLOTS).forEach(x=>{const it=RO?null:b.items[x];const v=it&&ITEMDATA?ITEMDATA.items[it.name]:null;
+  const c=el("button","","pslot fcCard"+(it?" filled":"")+(v&&v.rarity==="unique"?" unique":""));c.style.gridColumn=FLASK_POS[x][0];c.style.gridRow=FLASK_POS[x][1];
+  c.append(el("small",SLOT_RU[x],"plbl"));
+  if(v&&v.icon)c.append(pic(IMG+v.icon+"?format=png"));
+  c.append(el("span",it?it.name:"Пусто","pname"));
+  if(!RO){c.onclick=()=>openPicker(x);c.onmouseenter=e=>showSlotTip(x,e.clientX,e.clientY);c.onmousemove=e=>positionTip(e.clientX,e.clientY);c.onmouseleave=hideTip}
+  g.append(c)})}
+// Переключатель набора оружия 1/2: активный набор хранится в билде (b.wset)
+function renderWsetBar(b){const box=$("#wsetBar");if(!box)return;box.textContent="";
+ const grp=el("div","","wsGrp");grp.append(el("span","Набор оружия:","wsLbl"));
+ [1,2].forEach(n=>{const x=el("button",n===1?"I":"II","wsBtn"+(wsOf(b)===n?" on":""));x.title=`Набор ${n}: оружие и вторая рука`;
+  x.onclick=()=>{b.wset=n;delete b.wsW;delete b.wsO;save();renderSlots();renderOverview()};grp.append(x)});box.append(grp)}
+function renderSlots(){const g=$("#slots");g.textContent="";const b=B();if(GEM_VAR>=(b.variants||[]).length)GEM_VAR=-1;stageSwitch($("#slotStage"),renderSlots);renderWsetBar(b);const RO=GEM_VAR>=0,HINTS=curHints();
+ const itemCount=Object.keys(b.items||{}).length,hints=Object.keys(b.slotHints||{}).length;
+ $("#eqNote").textContent=itemCount?`В билде ${itemCount} предм. Нажмите на слот, чтобы заменить.`:(b.source==="bp"?`Файл Build Planner не содержит предметов. ${hints?"Подсказки из файла показаны в слотах.":""} Добавьте предметы вручную или вставьте из игры.`:"Предметов в билде нет. Выберите предмет в слоте или вставьте из игры.");
+ curSlots(b).forEach(s=>{const it=RO?null:b.items[s];const found=it&&DB.find(d=>d.name===it.name);
+  const c=el("button","","pslot"+(it?" filled":"")+(found&&found.unique?" unique":"")+(["Amulet","Ring 1","Ring 2"].includes(s)?" narrow":""));c.style.gridColumn=SLOT_POS[s][0];c.style.gridRow=SLOT_POS[s][1];
+  c.append(el("small",SLOT_RU[s],"plbl"));
+  const hint=HINTS[s];
+  const hintName=hint?(hint.name||"").toLowerCase():"";
+  const hintItem=!found&&hintName?DB.find(d=>d.name.toLowerCase()===hintName):null;
+  if(found)c.append(pic(found.img));else if(hintItem)c.append(pic(hintItem.img));
+  c.append(el("span",it?it.name:(hint&&hint.name?hint.name:"Пусто"),"pname"+(!it&&hint?" hintname":"")));
+  c.onclick=()=>{if(!RO)openPicker(s)};
+  c.onmouseenter=e=>showSlotTip(s,e.clientX,e.clientY);
+  c.onmousemove=e=>positionTip(e.clientX,e.clientY);
+  c.onmouseleave=hideTip;
+  g.append(c)});
+ renderFlaskRow(b,g,RO);
+ $("#db").textContent="Уникальные предметы выделены цветом. Можно вставить предмет из игры."}
+let slot="";
+// Подробности слота при наведении: как в игре — название, тип, строки эффектов
+function showSlotTip(s,x,y){const it=GEM_VAR>=0?null:B().items[s],hint=curHints()[s];
+ if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
+ const gt=itemTip(it)||(!it?hintTip(s):baseTip(it));if(gt){TIP.textContent="";TIP.className="tip poe gtip";renderTT(TIP,gt);TIP.append(el("div",it?"Клик — заменить предмет":"Подсказка из файла билда. Клик — выбрать предмет","ts"));TIP.hidden=false;positionTip(x,y);return}
+ TIP.textContent="";TIP.className="tip poe slottip";
+ const db=it?DB.find(d=>d.name===it.name):null;
+ const name=it?it.name:(hint&&hint.name?hint.name:"Пусто");
+ TIP.append(el("div",name,"tn"));
+ const uv=it&&ITEMDATA?ITEMDATA.items[it.name]:null;
+ TIP.append(el("div",[SLOT_RU[s],uv&&uv.category?uv.category:(db?db.cls:""),(db&&db.unique)||(uv&&uv.rarity==="unique")?"уникальный":""].filter(Boolean).join(" · "),"tk"));
+ if(uv&&uv.flavourText&&uv.flavourText.length)uv.flavourText.forEach(f=>TIP.append(el("div",f,"tflav")));
+ if(db&&db.unique&&!uv)TIP.append(el("div","Моды этого уникала пока не распознаны по данным: показано только название и класс.","ts"));
+ const lines=it&&it.text?parseItem(it.text).mods:(hint&&hint.text?hint.text.split("\n").map(x=>x.trim()).filter(Boolean):[]);
+ if(lines.length){const body=el("div","","tbody");lines.forEach(l=>body.append(el("div",l)));TIP.append(body)}
+ TIP.append(el("div",it?"Клик — заменить предмет":(hint?"Подсказка из файла билда. Клик — выбрать предмет":"Клик — выбрать предмет"),"ts"));
+ TIP.hidden=false;positionTip(x,y)}
+function openPicker(s){slot=s;$("#modBtn").hidden=!B().items[s];$("#slotName").textContent=`${SLOT_RU[s]} · ${s}`;$("#find").value="";$("#pickFilter").value="all";$("#paste").value="";renderPicker();$("#pickDlg").showModal();$("#find").focus()}
+function renderPicker(){const box=$("#found");box.textContent="";
+ const q=$("#find").value.trim().toLowerCase(),f=$("#pickFilter").value,cls=SLOT_CLS[slot]||[];
+ const list=(isItemSlot(slot)?itemPool(cls):DB).filter(d=>cls.includes(d.cls)&&(f==="all"||(f==="unique"?d.unique:!d.unique))&&(!q||d.name.toLowerCase().includes(q)))
+  .sort((a,b)=>(b.unique-a.unique)||a.name.localeCompare(b.name));
+ if(!list.length){box.append(el("small","Ничего не найдено. Попробуйте другое название или вставьте предмет из игры."));return}
+ list.slice(0,200).forEach(d=>{const c=el("button","","pickcard"+(d.unique?" unique":""));
+  c.append(pic(d.img),el("span",d.name),el("small",d.unique?"уникальный":d.cls));c.onclick=()=>putItem({name:d.name});box.append(c)});
+ if(list.length>200)box.append(el("small",`Показано 200 из ${list.length}. Уточните поиск.`))}
+$("#find").oninput=renderPicker;$("#pickFilter").onchange=renderPicker;
+const putItem=it=>{if(it)B().items[slot]=it;else delete B().items[slot];save();renderSlots();renderOverview();$("#pickDlg").close()};
+$("#usePaste").onclick=()=>{const v=$("#paste").value.trim();if(v){const it=parseItem(v);putItem({name:it.name,text:v,ilvl:it.ilvl,rarity:it.rarity})}};
+$("#clear").onclick=()=>putItem();$("#close").onclick=()=>$("#pickDlg").close();
+
+// ---------- Камни ----------
+const GEM_COLOR={r:"красный",g:"зелёный",b:"синий",w:"белый"},GEM_TYPE={active:"умение",support:"поддержка",meta:"мета"};
+function gemMeta(gm){return [GEM_TYPE[gm.t]||gm.t,GEM_COLOR[gm.c]||gm.c].filter(Boolean).join(" · ")}
+let GEM_VAR=-1; // -1 — текущий билд; иначе индекс стадии из b.variants
+function stageSwitch(box,onPick){if(!box)return;box.textContent="";const vars=B().variants||[];if(!vars.length){box.hidden=true;return}
+ box.hidden=false;box.append(el("span","Стадия:","wsLbl"));
+ [["Текущий билд",-1]].concat(vars.map((v,i)=>[v.name,i])).forEach(([t,i])=>{const x=el("button",t,"wsBtn"+(GEM_VAR===i?" on":""));x.onclick=()=>{GEM_VAR=i;onPick()};box.append(x)})}
+// Подсказки слотов текущей стадии: для стадии — из её файла, иначе — из билда
+function curHints(){const v=(B().variants||[])[GEM_VAR];return GEM_VAR>=0&&v?(v.slotHints||{}):(B().slotHints||{})}
+function gemSrc(){const v=B().variants||[];return GEM_VAR>=0&&v[GEM_VAR]?v[GEM_VAR].gems:B().gems}
+function gemLines(){return (gemSrc()||"").split("\n").map(l=>l.trim()).filter(Boolean)}
+// Сетапы камней: основной камень крупно, поддержки плитками с иконками; пометка, если камня нет в базе
+function renderGems(){const g=$("#gview");g.textContent="";
+ const vars=B().variants||[];if(GEM_VAR>=vars.length)GEM_VAR=-1;
+ const bar=el("div","","stageBar");g.append(bar);stageSwitch(bar,renderGems);
+ const lines=gemLines();const ro=GEM_VAR>=0;
+ if(!lines.length){g.append(el("small","Пока нет сетапов. Найдите камень выше и добавьте его: «+ сетап» или «+ в строку»."));return}
+ const top=el("div","","gtop");top.append(el("b",`Сетапов: ${lines.length}`));
+ if(B().source)top.append(el("span","Источник: "+(SRC_RU[B().source]||""),"tag"));
+ g.append(top);
+ lines.forEach((line,idx)=>{const parts=line.split("+").map(s=>s.trim()).filter(Boolean);
+  const main=parts[0]||"";const gm=GEMMAP.get(main.toLowerCase());
+  const card=el("div","","gcard");
+  const head=el("div","","ghead");
+  head.append(el("span",`Сетап ${idx+1}`,"gnum"));
+  if(!ro){const x=el("button","Удалить","gx");x.title="Удалить сетап";
+  x.onclick=()=>{B().gems=lines.filter((_,i)=>i!==idx).join("\n");save();$("#gems").value=B().gems;renderGems();renderOverview()};
+  head.append(x)}
+  card.append(head);
+  const m=el("div","","gmain");
+  m.append(gm?pic(gm.icon):el("span","","gicon"));
+  const mt=el("div","","gmeta");mt.append(el("b",main),el("small",gm?gemMeta(gm):"нет в базе данных"));
+  if(!gm)mt.classList.add("gmiss");
+  m.append(mt);card.append(m);gemHover(m,main);
+  if(parts.length>1){card.append(el("div","Поддержки","glabel"));
+   const tiles=el("div","","gtiles");
+   parts.slice(1).forEach(n=>{const sg=GEMMAP.get(n.toLowerCase());const t=el("div","","gtile"+(sg?"":" gmiss"));
+    t.append(sg?pic(sg.icon):el("span","","gicon"));t.append(el("span",n,"gtname"));
+    gemHover(t,n);tiles.append(t)});
+   card.append(tiles)}
+  g.append(card)})}
+$("#gsearch").oninput=e=>{const q=e.target.value.trim().toLowerCase(),f=$("#gfound");f.textContent="";if(q.length<2)return;
+ GEMS.filter(g=>g.name.toLowerCase().includes(q)).slice(0,30).forEach(g=>{const row=el("div","","gres");
+  gemHover(row,g.name);row.append(pic(g.icon));const t=el("div","","gtitle");t.append(el("b",g.name),el("small",gemMeta(g)));row.append(t);
+  const a=el("button","+ сетап");a.onclick=()=>addGem(g.name,false);const b=el("button","+ в строку");b.onclick=()=>addGem(g.name,true);row.append(a,b);f.append(row)})};
+function addGem(name,toLast){const t=$("#gems");let lines=t.value.split("\n");
+ if(toLast&&lines.some(l=>l.trim())){let i=lines.length-1;while(i>0&&!lines[i].trim())i--;lines[i]=lines[i].trim()+" + "+name}
+ else lines=[...lines.filter(l=>l.trim()),name];
+ t.value=lines.join("\n");B().gems=t.value;save();renderGems();renderOverview()}
+$("#gems").oninput=e=>{B().gems=e.target.value;save();renderGems();renderOverview()};
+
+// ---------- Этапы прокачки ----------
+function renderStages(){const box=$("#stages");box.textContent="";
+ if(!B().stages.length){box.append(el("small","Этапов пока нет. Импорт из Build Planner их не содержит: добавьте свои, например «уровень 12 — первые пассивки класса»."))}
+ B().stages.forEach((st,i)=>{const r=el("div","","stage");
+  const lv=el("input");lv.type="number";lv.placeholder="ур.";lv.value=st.lvl||"";lv.title="Уровень персонажа";
+  const tx=el("input");tx.placeholder="Что сделать на этом этапе";tx.value=st.text||"";
+  lv.oninput=()=>{st.lvl=lv.value;save()};tx.oninput=()=>{st.text=tx.value;save()};
+  const x=el("button","×");x.title="Удалить этап";x.onclick=()=>{B().stages.splice(i,1);save();renderStages()};
+  r.append(lv,tx,x);box.append(r)})}
+$("#addStage").onclick=()=>{B().stages.push({lvl:"",text:""});save();renderStages()};
+
+// ---------- Откат действий в дереве ----------
+// Снимки состояния выбора (узлы, наборы оружия, класс, ассенданси). История отдельно для каждого билда.
+let TREE_HIST=[],HIST_BUILD=null;
+function snapTree(){return JSON.stringify({nodes:[...allocSet],ws:{...WS},asc:treeAsc,cls:treeCls})}
+function updateUndoBtn(){const b=$("#tUndo");if(b)b.disabled=!TREE_HIST.length}
+function pushHist(){const id=B().id;if(HIST_BUILD!==id){TREE_HIST=[];HIST_BUILD=id}
+ TREE_HIST.push(snapTree());if(TREE_HIST.length>300)TREE_HIST.shift();updateUndoBtn()}
+function undoTree(){if(HIST_BUILD!==B().id||!TREE_HIST.length){flash("Нечего отменять");return}
+ const s=JSON.parse(TREE_HIST.pop());const clsChanged=s.cls!==treeCls;
+ const b=B();b.tree.nodes=s.nodes;b.tree.ws=s.ws;b.tree.asc=s.asc;b.tree.cls=s.cls;save();
+ renderTree({fit:clsChanged});renderOverview();updateUndoBtn();flash("Отменено")}
+$("#tUndo").onclick=undoTree;
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&S.tab==="tree"&&S.view==="build"&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"")){e.preventDefault();undoTree()}});
+
+// ---------- Дерево пассивок ----------
+// Геометрия, дуги и раскладка: движок poe2-toolkit/tree-core (MIT, frontend/vendor/tree-core).
+// Ассеты (атласы спрайтов, арт центра, данные) собираются локально из игры: tools/tree-build, папка frontend/tree-assets.
+const TREE_BASE="tree-assets/";
+let CORE=null,DATAX=null,viewScene=null,ATL={},CLS_JSON=null,TREE_VER=null,treeLoading=null,treeCanvas=null;
+let VIEW={tx:0,ty:0,scale:0.1},drawQueued=false,PORTRAIT={};
+let WS={};
+const startId=()=>TREE.starts[treeCls];
+const ascStartId=()=>(treeAsc&&TREE.ascStart[treeAsc])||null;
+const vis=id=>{const n=TREE.nodes[id];return !!n&&(!n.a||n.a===treeAsc)};
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("картинка "+src));i.src=src})}
+async function loadTreeBundle(){if(treeLoading)return treeLoading;
+ treeLoading=(async()=>{
+  if(!CORE){const [core,ggg]=await Promise.all([import("./vendor/tree-core/index.js"),import("./vendor/tree-core/ggg/normalize.js")]);CORE={...core,normalizeGggTree:ggg.normalizeGggTree}}
+  const [raw,cls,sk,fr,ms,ver]=await Promise.all(["data.json","classes.json","assets/skills.json","assets/frame.json","assets/mastery-effect-active.json","version.json"]
+   .map(p=>fetch(TREE_BASE+p).then(r=>{if(!r.ok)throw new Error(p+" HTTP "+r.status);return r.json()})));
+  ATL.map={skills:sk.frames,frame:fr.frames,mast:ms.frames};
+  ATL.img={skills:await loadImg(TREE_BASE+"assets/skills.png"),frame:await loadImg(TREE_BASE+"assets/frame.png"),mast:await loadImg(TREE_BASE+"assets/mastery-effect-active.png")};
+  CLS_JSON=cls;TREE_VER=ver;
+  DATAX=CORE.normalizeGggTree(raw,"bundle");RAWTREE=raw;
+  buildModel();
+  return TREE})();
+ try{return await treeLoading}catch(e){treeLoading=null;throw e}}
+// Модель для интерфейса: узлы, стартовые узлы классов, ассенданси, связи для проверки пути
+function buildModel(){const scene=CORE.buildScene(DATAX,{allocation:{allocated:[]}});
+ const nodes={};
+ for(const n of scene.nodes){const d=DATAX.nodes[n.skill]||{};
+  nodes[String(n.skill)]={n:d.name||"",st:(d.stats||[]).join("\n"),x:n.x,y:n.y,k:n.kind,a:n.ascendancy||"",icon:n.icon}}
+ // Стартовые узлы классов: движок рисует хаб отдельно, но узел нужен для фокуса и правил выбора
+ for(const c of scene.centre.classes){const id=String(c.startNode);if(nodes[id])continue;const d=DATAX.nodes[c.startNode]||{};
+  nodes[id]={n:d.name||c.name,st:(d.stats||[]).join("\n"),x:d.x??scene.centre.centre.x,y:d.y??scene.centre.centre.y,k:"classStart",a:"",icon:d.icon||""}}
+ const ascStart={};for(const n of scene.nodes)if(n.kind==="ascendancyStart"&&n.ascendancy)ascStart[n.ascendancy]=String(n.skill);
+ const starts={},classes=scene.centre.classes.map(c=>{starts[c.classId]=String(c.startNode);
+  const meta=CLS_JSON.find(x=>x.id===c.classId)||{};
+  return{id:c.classId,name:c.name,portrait:meta.portrait||"",ascs:(meta.ascendancies||[]).filter(a=>ascStart[a.id]).map(a=>({id:a.id,name:a.name,portrait:a.portrait}))}});
+ ADJ=new Map();const link=(a,b)=>{if(!ADJ.has(a))ADJ.set(a,[]);ADJ.get(a).push(b)};
+ for(const c of scene.connections){link(String(c.from),String(c.to));link(String(c.to),String(c.from))}
+ // Связи стартовых узлов (хаб) движок в scene.connections не отдаёт: берём их из самих узлов данных
+ for(const id of Object.keys(DATAX.nodes)){if(!nodes[id])continue;for(const c of DATAX.nodes[id].connections||[]){const to=String(c.id);if(nodes[to]){link(id,to);link(to,id)}}}
+ for(const c of classes)for(const a of c.ascs){const as=ascStart[a.id],st=starts[c.id];if(as&&st){link(as,st);link(st,as)}}
+ TREE={nodes,starts,classes,ascStart};indexBP();
+}
+// Сцена под текущий выбор: выбранные узлы; асценданси смещается в хаб, как в игре
+function buildView(){const alloc={allocated:[...allocSet].map(Number),ascendId:treeAsc||undefined,classId:treeCls};
+ const scene=CORE.buildScene(DATAX,{allocation:alloc});
+ const off=treeAsc?CORE.ascendancyOffset(scene,treeAsc):null;
+ const ok=asc=>!asc||asc===treeAsc;
+ const moveP=(x,y)=>off?{x:x+off.x,y:y+off.y}:{x,y};
+ viewScene={...scene,
+  nodes:scene.nodes.filter(n=>ok(n.ascendancy)).map(n=>n.ascendancy&&off?{...n,...moveP(n.x,n.y)}:n),
+  connections:scene.connections.filter(c=>ok(c.ascendancy)).map(c=>{if(!c.ascendancy||!off)return c;
+   const r={...c,a:moveP(c.a.x,c.a.y),b:moveP(c.b.x,c.b.y)};if(c.arc){const o=moveP(c.arc.cx,c.arc.cy);r.arc={...c.arc,cx:o.x,cy:o.y}}return r}),
+  masteryEffects:scene.masteryEffects.filter(e=>ok(TREE.nodes[e.skill]?.a)).map(e=>(TREE.nodes[e.skill]?.a&&off)?{...e,...moveP(e.x,e.y)}:e)}}
+function frameKey(kind,on){const st=on?"Allocated":"Unallocated";
+ switch(kind){case"keystone":return"KeystoneFrame"+st;case"notable":return"NotableFrame"+st;case"jewel":return"JewelFrame"+st;
+  case"ascendancyNotable":return"AscendancyFrameNotable"+st;case"ascendancyNormal":return"AscendancyFrameNormal"+st;
+  case"ascendancyStart":return"AscendancyStartNode";case"mastery":return null;
+  default:return on?"PSSkillFrameActive":"PSSkillFrame"}}
+function effectKey(p){return"masteryEffectActive:"+(p.endsWith(".png")?p:p+".png")}
+function portraitImg(name){if(!name)return null;const v=PORTRAIT[name];if(v instanceof Image)return v;
+ if(v===undefined){PORTRAIT[name]=null;loadImg(TREE_BASE+"centre/"+name+".png").then(i=>{PORTRAIT[name]=i;queueDraw()}).catch(()=>{})}return null}
+const LOD_SCALE=0.03,MIN_PX={normal:12,notable:16,keystone:20,jewel:14,mastery:8,ascendancyNotable:16,ascendancyNormal:12,ascendancyStart:14,classStart:14,attribute:12};
+const KIND_NAME={normal:"Малый узел",notable:"Нотабл",keystone:"Кейстоун",mastery:"Мастерство",jewel:"Слот самоцвета",attribute:"Атрибут",classStart:"Стартовый узел класса",ascendancyStart:"Стартовый узел асценданси",ascendancyNormal:"Узел асценданси",ascendancyNotable:"Нотабл асценданси"};
+let COL={},lastSc=null,hovered=null,GRAY=null,TIP=null;
+function readColors(){const cs=getComputedStyle(document.body),col=v=>cs.getPropertyValue(v).trim();
+ COL={panel:col("--panel"),bg:col("--bg"),line:col("--line"),gold:col("--gold"),dim:col("--dim")}}
+// Серый вариант атласа считается один раз: ctx.filter на каждый узел был главным тормозом
+function grayAtlas(){if(GRAY)return GRAY;const img=ATL.img.skills,c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
+ const x=c.getContext("2d");x.filter="grayscale(1) brightness(0.75)";x.drawImage(img,0,0);return GRAY=c}
+function drawTree(){if(!viewScene||!treeCanvas||!ATL.img)return;
+ const cv=treeCanvas,dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ if(!COL.panel)readColors();
+ const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+ const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.75);g.addColorStop(0,COL.panel);g.addColorStop(1,COL.bg);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ const cls=TREE.classes.find(c=>c.id===treeCls);
+ const asc=treeAsc&&cls?cls.ascs.find(a=>a.id===treeAsc):null;
+ const pimg=portraitImg(asc?asc.portrait:cls?.portrait);
+ if(pimg){const c=CORE.projectPoint(VIEW,viewScene.centre.centre),size=viewScene.centre.ring.artRadius*2*VIEW.scale,h=size*pimg.naturalHeight/pimg.naturalWidth;
+  ctx.globalAlpha=treeAsc?0.4:0.85;ctx.drawImage(pimg,c.x-size/2,c.y-h/2,size,h);ctx.globalAlpha=1}
+ // Рамка хаба (ажурное кольцо со слотами классов) и золотое кольцо активного класса: в натуральном размере (1 px = 1 мировая единица)
+ const hubC=CORE.projectPoint(VIEW,viewScene.centre.centre);
+ const rs=portraitImg("ring-static");
+ if(rs){const w=rs.naturalWidth*VIEW.scale,h2=rs.naturalHeight*VIEW.scale;ctx.drawImage(rs,hubC.x-w/2,hubC.y-h2/2,w,h2)}
+ const ra=portraitImg("ring-active"),rc=viewScene.centre.classes.find(x=>x.classId===treeCls);
+ if(ra&&rc){const w=ra.naturalWidth*VIEW.scale,h2=ra.naturalHeight*VIEW.scale;ctx.save();ctx.translate(hubC.x,hubC.y);ctx.rotate(rc.ringRotation);ctx.drawImage(ra,-w/2,-h2/2,w,h2);ctx.restore()}
+ const sc=CORE.project(viewScene,VIEW,{width:W,height:H});
+ // project() не отдаёт ассенданси (их рисует рендерер, уже смещённых в хаб): проецируем сами
+ if(treeAsc){
+  for(const n of viewScene.nodes){if(n.ascendancy!==treeAsc)continue;const p=CORE.projectPoint(VIEW,n);
+   sc.nodes.push({skill:n.skill,x:p.x,y:p.y,kind:n.kind,icon:n.icon,iconSize:n.iconSize*VIEW.scale,frameSize:n.frameSize*VIEW.scale,radius:n.radius*VIEW.scale,allocated:n.allocated,ascendancy:n.ascendancy})}
+  for(const c of viewScene.connections){if(c.ascendancy!==treeAsc)continue;const r={kind:c.kind,from:c.from,to:c.to,a:CORE.projectPoint(VIEW,c.a),b:CORE.projectPoint(VIEW,c.b)};
+   if(c.arc){const cc=CORE.projectPoint(VIEW,{x:c.arc.cx,y:c.arc.cy});r.arc={cx:cc.x,cy:cc.y,radius:c.arc.radius*VIEW.scale,startAngle:c.arc.startAngle,endAngle:c.arc.endAngle,clockwise:c.arc.clockwise}}
+   sc.connections.push(r)}
+ }
+ lastSc=sc;
+ const ns=SET.nodeScale||1.6,lod=VIEW.scale<LOD_SCALE;
+ // Связи: обычные серые; выбранные окрашены по набору оружия (основа золотая)
+ const WSCOL=k=>k===0?COL.gold:({1:"#e0692c",2:"#4aa3ff",3:"#3fae6a"})[k];
+ const P={off:new Path2D(),0:new Path2D(),1:new Path2D(),2:new Path2D(),3:new Path2D()};
+ for(const c of sc.connections){const a=allocSet.has(String(c.from))&&allocSet.has(String(c.to));
+  const key=a?((WS[String(c.from)]||0)===(WS[String(c.to)]||0)?(WS[String(c.from)]||0):0):"off";const p=P[key];
+  if(c.kind==="arc"&&c.arc){const a2=c.arc;p.moveTo(a2.cx+a2.radius*Math.cos(a2.startAngle),a2.cy+a2.radius*Math.sin(a2.startAngle));p.arc(a2.cx,a2.cy,a2.radius,a2.startAngle,a2.endAngle,a2.clockwise)}
+  else{p.moveTo(c.a.x,c.a.y);p.lineTo(c.b.x,c.b.y)}}
+ ctx.globalAlpha=0.9;ctx.strokeStyle=COL.line;ctx.lineWidth=1.4;ctx.stroke(P.off);
+ ctx.globalAlpha=1;ctx.lineWidth=3;
+ for(const k of [0,1,2,3]){ctx.strokeStyle=WSCOL(k);ctx.stroke(P[k])}
+ ctx.globalAlpha=1;if(!lod)for(const e of sc.masteryEffects){const r=ATL.map.mast[effectKey(e.patternKey)];if(!r)continue;
+  ctx.globalAlpha=e.active?0.9:0.15;ctx.drawImage(ATL.img.mast,r.frame.x,r.frame.y,r.frame.w,r.frame.h,e.x-e.size/2,e.y-e.size/2,e.size,e.size)}
+ ctx.globalAlpha=1;
+ // Собираем: точки, иконки и рамки. Потом рисуем проходами по источнику, чтобы меньше переключать состояние
+ const dotOn=new Path2D(),dotOff=new Path2D();
+ const iconOn=[],iconOff=[],frames=[];let hov=null;
+ for(const n of sc.nodes){const id=String(n.skill),on=allocSet.has(id);
+  if(n.kind==="mastery"||lod||(!n.ascendancy&&n.iconSize*ns<(n.kind==="normal"?10:6))){const p=on?dotOn:dotOff,r=on?3:1.6;p.moveTo(n.x+r,n.y);p.arc(n.x,n.y,r,0,Math.PI*2);continue}
+  const variant=n.kind==="keystone"?"keystone":(n.kind==="notable"||n.kind==="ascendancyNotable")?"notable":"normal";
+  const ir=ATL.map.skills[`${variant}Active:${n.icon}`];
+  const s=Math.max(n.iconSize*ns,MIN_PX[n.kind]||12);
+  if(ir)(on?iconOn:iconOff).push([ir.frame,n.x-s/2,n.y-s/2,s]);
+  const fk=frameKey(n.kind,on),fr=fk?ATL.map.frame[fk]:null;
+  let f=s;
+  if(fr){f=Math.max(n.frameSize*ns,MIN_PX[n.kind]||12);const fh=f*fr.frame.h/fr.frame.w;frames.push([fr.frame,n.x-f/2,n.y-fh/2,f,fh])}
+  if(id===hovered)hov=[n.x,n.y,Math.max(s,f)/2+4];
+ }
+ // Иконки выбранных (цветные)
+ for(const [fr,x,y,s] of iconOn)ctx.drawImage(ATL.img.skills,fr.x,fr.y,fr.w,fr.h,x,y,s,s);
+ // Иконки невыбранных (серый атлас, прозрачнее)
+ ctx.globalAlpha=0.75;const gray=grayAtlas();
+ for(const [fr,x,y,s] of iconOff)ctx.drawImage(gray,fr.x,fr.y,fr.w,fr.h,x,y,s,s);
+ ctx.globalAlpha=1;
+ // Рамки одним источником
+ for(const [fr,x,y,w,h] of frames)ctx.drawImage(ATL.img.frame,fr.x,fr.y,fr.w,fr.h,x,y,w,h);
+ // Выбранные узлы наборов оружия: цветная обводка
+ for(const n of sc.nodes){const set=WS[String(n.skill)];if(!set||!allocSet.has(String(n.skill)))continue;
+  ctx.strokeStyle=({1:"#e0692c",2:"#4aa3ff",3:"#3fae6a"})[set];ctx.lineWidth=3;ctx.beginPath();
+  ctx.arc(n.x,n.y,Math.max(n.iconSize*ns,MIN_PX[n.kind]||12)/2+2,0,Math.PI*2);ctx.stroke()}
+ drawHub(ctx);
+ // Точки одним заходом на цвет
+ ctx.fillStyle=COL.dim;ctx.fill(dotOff);ctx.fillStyle=COL.gold;ctx.fill(dotOn);
+ if(hov){ctx.strokeStyle=COL.gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(hov[0],hov[1],hov[2],0,Math.PI*2);ctx.stroke()}
+ ctx.globalAlpha=1;
+}
+function queueDraw(){if(drawQueued)return;drawQueued=true;requestAnimationFrame(()=>{drawQueued=false;drawTree()})}
+function fitTo(id,worldW=9000){const vn=viewScene&&viewScene.nodes.find(x=>String(x.skill)===String(id));const n=vn||TREE.nodes[id];if(!treeCanvas||!n)return;const W=treeCanvas.clientWidth,H=treeCanvas.clientHeight;if(!W||!H)return;
+ VIEW.scale=W/worldW;VIEW.tx=W/2-n.x*VIEW.scale;VIEW.ty=H/2-n.y*VIEW.scale;queueDraw()}
+// Попадание по узлу в экранных координатах, по тем же размерам, что и на экране
+function nodeAtScreen(x,y){if(!lastSc)return null;const ns=SET.nodeScale||1.6;let best=null,bd=Infinity;
+ for(const n of lastSc.nodes){if(n.kind==="mastery")continue;const r=Math.max(n.iconSize*ns,MIN_PX[n.kind]||12)/2+4;const d=Math.hypot(n.x-x,n.y-y);if(d<=r&&d<bd){bd=d;best=n}}
+ return best}
+function positionTip(x,y){const r=TIP.getBoundingClientRect();let px=x+16,py=y+16;if(px+r.width>innerWidth-8)px=x-r.width-16;if(py+r.height>innerHeight-8)py=innerHeight-r.height-8;TIP.style.left=px+"px";TIP.style.top=py+"px"}
+function showTip(n,x,y){const id=String(n.skill),raw=RAWTREE&&RAWTREE.nodes[n.skill];
+ if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
+ TIP.className="tip poe gtip";
+ const tip=raw?gameTip({kind:"node",node:raw}):null;
+ if(tip){renderTT(TIP,tip)}
+ else{TIP.textContent="";const d=DATAX.nodes[n.skill]||{};TIP.append(el("div",d.name||TREE.nodes[id]?.n||"Узел","tn"),el("div",KIND_NAME[n.kind]||n.kind,"tk"));
+  (d.stats||[]).forEach(t=>TIP.append(el("div",t,"tbody")))}
+ let st;
+ if(allocSet.has(id))st="Выбран. Клик — снять";
+ else if(!vis(id))st="Недоступно при выбранной асценданси";
+ else if((ADJ.get(id)||[]).some(x=>allocSet.has(x)))st="Можно выбрать: клик";
+ else st="Не соединён с выбранными узлами";
+ TIP.append(el("div",st,"ts"));
+ TIP.hidden=false;positionTip(x,y)}function hideTip(){if(TIP)TIP.hidden=true}
+// ---------- Узлы по кругу хаба (игровой текст со скриншотов, см. hub-nodes.json) ----------
+let HUB=[],HOVER_HUB=null;
+const HUB_R=1620; // центр узла: внешний край рамки кольца ~1555 (замер на скриншоте), радиус узла ~56
+// Углы узлов хаба: группы по секторам 60° (3, 2, 3, 6, 2, 3), плотнее прежнего; 6 узлов уже, чтобы крайние не задевали границы сектора
+const HUB_DEG=[18,30,42,84,96,138,150,162,192.5,199.5,206.5,213.5,220.5,227.5,264,276,318,330,342];
+function hubPos(i){const d=HUB_DEG[i]??(i*360/Math.max(1,HUB.length));const t=d*Math.PI/180;return{x:HUB_R*Math.sin(t),y:-HUB_R*Math.cos(t)}}
+function hubSize(){return Math.max(16,90*VIEW.scale)}
+function hubHit(x,y){if(!HUB.length||!treeCanvas)return null;const r=hubSize()/2+4;
+ for(let i=0;i<HUB.length;i++){const p=CORE.projectPoint(VIEW,hubPos(i));if(Math.hypot(p.x-x,p.y-y)<=r)return i}return null}
+function drawHub(ctx){if(!HUB.length)return;const sel=B().tree.hub||{};const s=hubSize();
+ HUB.forEach((h,i)=>{const p=CORE.projectPoint(VIEW,hubPos(i));const on=h.id in sel;
+  const fr=ATL.map.frame[on?"PSSkillFrameActive":"PSSkillFrame"];
+  ctx.beginPath();ctx.arc(p.x,p.y,s*0.6,0,Math.PI*2);ctx.fillStyle="rgba(8,14,20,0.9)";ctx.fill();
+  if(fr){const f=s*1.25,fh=f*fr.frame.h/fr.frame.w;ctx.drawImage(ATL.img.frame,fr.frame.x,fr.frame.y,fr.frame.w,fr.frame.h,p.x-f/2,p.y-fh/2,f,fh)}
+  else{ctx.beginPath();ctx.arc(p.x,p.y,s/2,0,Math.PI*2);ctx.strokeStyle=COL.gold;ctx.lineWidth=2;ctx.stroke()}})}function showHubTip(i,x,y){const h=HUB[i];const sel=(B().tree.hub||{})[h.id];
+ if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
+ TIP.className="tip poe gtip";
+ const tip=gameTip({kind:"node",node:{name:h.name,stats:h.options.flat(),isNotable:true}});
+ if(tip)renderTT(TIP,tip);else{TIP.textContent="";TIP.append(el("div",h.name,"tn"))}
+ if(h.note)TIP.append(el("small",h.note));
+ const st=sel===undefined?"Клик — выбрать":(h.choice?`Выбран вариант ${sel+1}. Клик — другой, ещё клик — снять`:"Выбран. Клик — снять");
+ TIP.append(el("div",st,"ts"));
+ TIP.hidden=false;positionTip(x,y)}function toggleHub(i){const b=B(),h=HUB[i];b.tree.hub=b.tree.hub||{};const cur=b.tree.hub[h.id];
+ if(cur===undefined)b.tree.hub[h.id]=0;
+ else if(h.choice&&cur+1<h.options.length)b.tree.hub[h.id]=cur+1;
+ else delete b.tree.hub[h.id];
+ save();queueDraw();showHubTip(i,lastPointer.x,lastPointer.y)}
+let lastPointer={x:0,y:0};
+function setupTreeInput(){const cv=treeCanvas;
+ cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,moved:false}});
+ cv.addEventListener("pointermove",e=>{
+  lastPointer={x:e.clientX,y:e.clientY};
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+   if(drag.moved){VIEW.tx+=dx;VIEW.ty+=dy;drag.x=e.clientX;drag.y=e.clientY;hideTip();queueDraw()}return}
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const hi=hubHit(x,y);
+  if(hi!==null){if(HOVER_HUB!==hi||hovered){HOVER_HUB=hi;hovered=null;showHubTip(hi,e.clientX,e.clientY);queueDraw()}else positionTip(e.clientX,e.clientY);return}
+  if(HOVER_HUB!==null){HOVER_HUB=null;hideTip();queueDraw()}
+  const n=nodeAtScreen(x,y),id=n?String(n.skill):null;
+  if(id!==hovered){hovered=id;if(n)showTip(n,e.clientX,e.clientY);else hideTip();queueDraw()}
+  else if(n&&TIP&&!TIP.hidden)positionTip(e.clientX,e.clientY)});
+ cv.addEventListener("pointerup",e=>{const was=drag;drag=null;
+  if(was&&!was.moved&&viewScene){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+   const hi=hubHit(x,y);
+   if(hi!==null){toggleHub(hi);return}
+   const n=nodeAtScreen(x,y);if(n)toggleNode(String(n.skill))}});
+ cv.addEventListener("pointerleave",()=>{drag=null;hovered=null;HOVER_HUB=null;hideTip();queueDraw()});
+ cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const w=CORE.screenToWorld(VIEW,x,y),f=e.deltaY<0?1.15:1/1.15;
+  VIEW.scale=Math.min(2,Math.max(cv.clientWidth/16000,VIEW.scale*f));VIEW.tx=x-w.x*VIEW.scale;VIEW.ty=y-w.y*VIEW.scale;hideTip();queueDraw()},{passive:false});
+ new ResizeObserver(()=>queueDraw()).observe(cv)}
+// Очки по наборам: основа (без набора), набор 1 и набор 2 (ws: узел → 1 или 2, как weapon_set в Build Planner)
+function countTree(nodes,cls,asc,ws={}){if(!TREE||cls==null||!TREE.starts[cls])return null;
+ const st=TREE.starts[cls],af=asc?TREE.ascStart[asc]:null;let main=0,an=0,base=0,set1=0,set2=0;
+ for(const id of nodes||[]){if(id===st||id===af||!TREE.nodes[id])continue;if(TREE.nodes[id].a){an++;continue}
+  main++;const w=(ws||{})[String(id)];if(w===1)set1++;else if(w===2)set2++;else base++}
+ return{main,asc:an,base,set1,set2}}
+// Полоска бюджетов: основа / набор I / набор II. Клик выбирает, куда пишутся новые узлы (как в эталоне). Лимиты: «Всего очков» или запас 123 / 24.
+function renderBudget(c){const box=$("#tBudget");if(!box)return;box.textContent="";
+ const basicLim=+$("#tTotal").value||123,setLim=24,mode=+$("#tPaint").value||0;
+ const seg=(m,label,used,lim,color)=>{const x=el("button","","bSeg"+(mode===m?" on":"")+(used>lim?" over":""));x.style.setProperty("--c",color);
+  x.append(el("span",label,"bLbl"),el("b",`${used} / ${lim}`));x.title=`Новые узлы пишутся в «${label}»`;
+  x.onclick=()=>{$("#tPaint").value=String(m);renderBudget(c)};box.append(x)};
+ seg(0,"Основа",c.base,basicLim,"#c9a24a");seg(1,"Набор I",c.set1,setLim,"#e0692c");seg(2,"Набор II",c.set2,setLim,"#4aa3ff");
+ box.append(el("span",`Асценданси ${c.asc}`,"bAsc"))}
+function renderTree(opts={}){if(!TREE){$("#treeNote").textContent="Дерево ещё не загружено.";return}
+ const b=B();if(b.tree.cls==null||!TREE.starts[b.tree.cls])b.tree.cls=TREE.classes[0].id;
+ stageSwitch($("#treeStage"),()=>renderTree());
+ const V=(b.variants||[])[GEM_VAR];const src=GEM_VAR>=0&&V?{nodes:V.nodes||[],ws:V.ws||{},cls:V.cls,asc:V.asc}:{nodes:b.tree.nodes,ws:b.tree.ws,cls:b.tree.cls,asc:b.tree.asc};
+ treeCls=src.cls??b.tree.cls;treeAsc=src.asc||"";
+ const sel=$("#tClass");sel.textContent="";TREE.classes.forEach(c=>sel.append(new Option(c.name,c.id)));sel.value=treeCls;
+ const as=$("#tAsc");as.textContent="";as.append(new Option("Асценданси: нет",""));
+ const ascs=TREE.classes.find(c=>c.id===treeCls)?.ascs||[];
+ ascs.forEach(o=>as.append(new Option(o.name,o.id)));
+ if(!ascs.some(o=>o.id===treeAsc))treeAsc="";as.value=treeAsc;
+ WS={...(src.ws||{})};allocSet=new Set((src.nodes||[]).filter(vis));allocSet.add(startId());const af=ascStartId();if(af)allocSet.add(af);{const cc=countTree([...allocSet],treeCls,treeAsc,WS);if(cc)renderBudget(cc)}
+ $("#tTotal").value=b.tree.total||0;
+ buildView();
+ if(opts.fit)fitTo(startId());
+ queueDraw();
+ const v=TREE_VER?`Патч данных: ${TREE_VER.patch}. `:"";
+ $("#treeNote").textContent=`${v}Колесо: масштаб, перетаскивание: сдвиг, клик по узлу: выбрать или снять.`}
+function commitTree(){const b=B();b.tree.nodes=[...allocSet];b.tree.cls=treeCls;b.tree.asc=treeAsc;b.tree.ws={...WS};save();queueDraw();
+ const c=countTree([...allocSet],treeCls,treeAsc,WS);$("#tInfo").textContent=c?`Пассивные: ${c.main} · асценданси: ${c.asc} · основа ${c.base} · набор 1 ${c.set1} · набор 2 ${c.set2}`:"";if(c)renderBudget(c);renderOverview()}
+// Клик по узлу: правила выбора из движка (как в Path of Building): путь к узлу, снятие с пересчётом зависимостей
+function toggleNode(id){if(GEM_VAR>=0){flash("Стадия только для просмотра: выберите «Текущий билд», чтобы менять дерево");return}if(!vis(id))return;const start=startId(),af=ascStartId();$("#tMsg").textContent="";
+ if(id===start){$("#tMsg").textContent="Стартовый узел выбран по классу";return}
+ if(id===af){$("#tMsg").textContent="Стартовый узел асценданси выбран автоматически";return}
+ const sNum=Number(start);
+ const cur={allocated:[...allocSet].map(Number),weaponSets:Object.fromEntries(Object.entries(WS).map(([k,v])=>[Number(k),v]))};
+ const graph=CORE.buildTreeGraph(DATAX,sNum,new Set(cur.allocated));
+ const paint=Number($("#tPaint").value)||0;
+ const out=CORE.allocationOutcome(DATAX,sNum,cur,Number(id),paint,graph);
+ if(!out){$("#tMsg").textContent="Здесь ничего не меняется";return}
+ pushHist();if(allocSet.has(id)){
+  if(out.remove.includes(sNum)){$("#tMsg").textContent="Нельзя снять стартовый узел";return}
+  out.remove.forEach(x=>{allocSet.delete(String(x));delete WS[String(x)]})}
+ else{
+  if(!out.add.length){$("#tMsg").textContent="Узел не соединён с выбранными";return}
+  out.add.forEach(x=>{allocSet.add(String(x));if(paint)WS[String(x)]=paint;else delete WS[String(x)]})}
+ (out.promote||[]).forEach(x=>{delete WS[String(x)]});
+ commitTree()}$("#tClass").onchange=e=>{pushHist();treeCls=Number(e.target.value);treeAsc="";allocSet=new Set([startId()]);B().tree.cls=treeCls;commitTree();renderTree({fit:true})};
+$("#tAsc").onchange=e=>{pushHist();treeAsc=e.target.value;buildView();
+ for(const id of [...allocSet])if(TREE.nodes[id].a&&TREE.nodes[id].a!==treeAsc)allocSet.delete(id);
+ const af=ascStartId();if(af)allocSet.add(af);commitTree();if(af)fitTo(af,4000)};
+$("#tReset").onclick=()=>{if(GEM_VAR>=0){flash("Стадия только для просмотра");return}pushHist();WS={};allocSet=new Set([startId()]);const af=ascStartId();if(af)allocSet.add(af);commitTree()};
+$("#tTotal").oninput=e=>{B().tree.total=+e.target.value||0;save()};
+
+// ---------- Заметки ----------
+// ---------- Заметки ----------
+// Вид: абзацы и списки; правка в textarea по кнопке
+function renderNotes(){const v=$("#notesView");v.textContent="";const txt=B().notes||"";
+ if($("#notes").value!==txt)$("#notes").value=txt;
+ if(!txt.trim()){v.append(el("small","Заметок пока нет. Нажмите «Редактировать»."));return}
+ txt.split(/\n\s*\n/).forEach(par=>{const lines=par.split("\n").map(s=>s.trim()).filter(Boolean);if(!lines.length)return;
+  const card=el("div","","ncard");
+  if(lines.every(l=>/^[-•*]\s/.test(l))){const ul=el("ul");lines.forEach(l=>ul.append(el("li",l.replace(/^[-•*]\s*/,""))));card.append(ul)}
+  else lines.forEach(l=>card.append(el("p",l)));
+  v.append(card)})}
+$("#notesEdit").onclick=()=>{const box=$("#notesBox");box.hidden=!box.hidden;$("#notesEdit").textContent=box.hidden?"Редактировать":"Готово";if(!box.hidden)$("#notes").focus()};
+$("#notes").oninput=e=>{B().notes=e.target.value;save();renderNotes()};
+
+
+// ---------- Всё вместе ----------
+function renderAll(){GEM_VAR=-1;renderSide();renderOverview();renderSlots();$("#gems").value=B().gems||"";renderGems();renderStages();renderNotes();
+ renderTree();if(S.view==="build")$$("#subnav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===S.tab));}
+
+// ---------- Крафт: пулы модов и шансы (веса RePoE, теги основы) ----------
+let MODS=[],BASES=[],TARGET=[],GEMSUP=new Map();
+// Вес мода для основы: первый совпавший тег из spawn_weights, иначе вес "default"
+function modWeight(m,tags){for(const [t,w] of m.sw){if(t!=="default"&&tags.includes(t))return w}
+ const d=m.sw.find(x=>x[0]==="default");return d?d[1]:0}
+function craftPool(base,ilvl,gen){const tags=base.tags||[],list=[];
+ for(const m of MODS){if(m.gen!==gen||m.rl>ilvl)continue;const w=modWeight(m,tags);if(w>0)list.push({m,w})}
+ const total=list.reduce((a,x)=>a+x.w,0);
+ return list.map(x=>({...x,p:total?x.w/total:0})).sort((a,b)=>b.w-a.w)}
+function baseByName(name){const q=String(name||"").trim().toLowerCase();return BASES.find(b=>b.name.toLowerCase()===q)||null}
+// Крафт: база плитками (фильтр по классу), основа крупно, моды по префиксам и суффиксам, цель с шансами
+let CBASE=null,CCLS="all",CILVL=80;
+function craftDbMap(){if(!craftDbMap.m||craftDbMap.n!==DB.length){craftDbMap.m=new Map(DB.map(d=>[d.name,d]));craftDbMap.n=DB.length}return craftDbMap.m}
+function renderCraftBasesList(){const q=$("#cFind").value.trim().toLowerCase(),cl=$("#cClasses"),grid=$("#cBases");
+ if(!cl.childElementCount){[...new Set(BASES.map(b=>b.cls))].sort().forEach(c=>{const x=el("button",c,"cchip");x.dataset.c=c;x.onclick=()=>{CCLS=c;renderCraftBasesList()};cl.append(x)})}
+ [...cl.children].forEach(x=>x.classList.toggle("on",x.dataset.c===CCLS));
+ const dbm=craftDbMap();grid.textContent="";const seen=new Set();let shown=0;
+ for(const b of BASES){if(seen.has(b.name))continue;if(CCLS!=="all"&&b.cls!==CCLS)continue;if(q&&!b.name.toLowerCase().includes(q))continue;seen.add(b.name);
+  if(++shown>200)break;
+  const c=el("div","","bcard"+(CBASE&&CBASE.name===b.name?" on":""));const d=dbm.get(b.name);
+  c.append(d&&d.img?pic(d.img):el("span","","gicon"),el("b",b.name),el("small",b.cls));
+  c.onclick=()=>{CBASE=b;renderCraftSel();renderCraftBasesList();renderCraftMods()};grid.append(c)}
+ if(!shown)grid.append(el("small","Ничего не найдено"))}
+function renderCraftSel(){const box=$("#cSel");box.textContent="";
+ if(!CBASE){box.append(el("small","Выберите базу слева. Пулы модов считаются по её тегам и уровню предмета."));return}
+ const d=craftDbMap().get(CBASE.name);
+ const head=el("div","","cSelHead");head.append(d&&d.img?pic(d.img):el("span","","gicon"));
+ const t=el("div","","cSelText");t.append(el("b",CBASE.name),el("small",`${CBASE.cls} · теги: ${(CBASE.tags||[]).filter(t=>!/^(not_for_sale|demigods|default)$/.test(t)).slice(0,6).join(", ")||"нет"}`));head.append(t);
+ const lv=el("label","Уровень предмета","cIlvlLbl");const inp=el("input");inp.type="number";inp.id="cIlvl";inp.value=CILVL;
+ inp.oninput=()=>{CILVL=+inp.value||0;renderCraftMods()};lv.append(inp);
+ box.append(head,lv)}
+function renderCraftMods(){const pre=$("#cPre"),suf=$("#cSuf"),f=($("#cFilter").value||"").trim().toLowerCase();pre.textContent="";suf.textContent="";
+ if(!CBASE){renderTarget();return}
+ const all={prefix:craftPool(CBASE,CILVL,"prefix"),suffix:craftPool(CBASE,CILVL,"suffix")};
+ const maxP=Math.max(0.0001,...all.prefix.map(x=>x.p),...all.suffix.map(x=>x.p));
+ const fill=(box,gen)=>{const rows=all[gen].filter(x=>!f||x.m.name.toLowerCase().includes(f)||x.m.text.toLowerCase().includes(f));
+  if(!rows.length){box.append(el("small","Нет модов для этого уровня и класса"));return}
+  rows.slice(0,150).forEach(({m,w,p})=>{const on=TARGET.some(t=>t.id===m.id&&t.gen===gen);const r=el("div","","modrow"+(on?" on":""));
+   r.title=m.text;const body=el("div","","mrBody");body.append(el("span",m.text||m.name),el("small",`ур. ${m.rl} · вес ${w}`));
+   const bar=el("div","","mrBar");const fillBar=el("i");fillBar.style.width=Math.max(2,p/maxP*100).toFixed(1)+"%";bar.append(fillBar);
+   r.append(body,bar,el("b",(p*100).toFixed(p<0.01?2:1)+"%"));
+   r.onclick=()=>{const i=TARGET.findIndex(t=>t.id===m.id&&t.gen===gen);if(i>=0)TARGET.splice(i,1);else TARGET.push({id:m.id,gen,text:m.text||m.name,p});renderCraftMods()};
+   box.append(r)})};
+ fill(pre,"prefix");fill(suf,"suffix");renderTarget()}
+function renderCraft(){renderCraftBasesList();renderCraftSel();renderCraftMods()}
+function renderTarget(){const box=$("#cTarget"),out=$("#cOdds");box.textContent="";
+ if(!TARGET.length){box.append(el("small","Отметьте моды в списках слева: они появятся здесь с шансами."));out.textContent="";return}
+ const N=+$("#cN").value||1;
+ TARGET.forEach((t,i)=>{const r=el("div","","trow");
+  r.append(el("span",`${t.gen==="prefix"?"Префикс":"Суффикс"} · ${t.text}`),el("small","1 бросок: "+(t.p*100).toFixed(2)+"%"),el("small","за "+N+" бросков: "+((1-(1-t.p)**N)*100).toFixed(1)+"%"));
+  const x=el("button","Убрать");x.onclick=()=>{TARGET.splice(i,1);renderCraftMods()};r.append(x);box.append(r)});
+ out.textContent=`Ожидаемо ${TARGET.map(t=>t.p>0?Math.round(1/t.p):"∞").join(", ")} бросков на каждый мод, если выпадает именно он. Группы модов и правила валют здесь не учтены.`}
+$("#cFind").oninput=renderCraftBasesList;$("#cFilter").oninput=renderCraftMods;$("#cN").oninput=renderTarget;
+
+// ---------- Разбор предмета из игры (Ctrl+C) ----------
+function parseItem(text){const blocks=String(text||"").split(/\n\s*-{4,}\s*\n/).map(b=>b.trim()).filter(Boolean);
+ const head=(blocks[0]||"").split("\n").map(s=>s.trim()).filter(Boolean);
+ let rarity="",cls="";const nameLines=[];
+ for(const l of head){if(/^Item Class:/i.test(l))cls=l.replace(/^Item Class:\s*/i,"");else if(/^Rarity:/i.test(l))rarity=l.replace(/^Rarity:\s*/i,"");else nameLines.push(l)}
+ const name=nameLines[0]||"Предмет";const base=nameLines[1]||name;
+ let ilvl=0;const mods=[];
+ for(const b of blocks.slice(1)){for(const l of b.split("\n").map(s=>s.trim()).filter(Boolean)){
+  const m=l.match(/^Item Level:\s*(\d+)/i);if(m){ilvl=+m[1];continue}
+  if(/^(Requires|Sockets|Quality|Stack Size|Level|Limited|Corrupted|Mirrored|Unidentified)/i.test(l))continue;
+  mods.push(l)}}
+ return{rarity,cls,name,base,ilvl,mods}}
+function renderItemOut(){const box=$("#itemOut");if(!box)return;box.textContent="";const t=$("#itemPaste").value.trim();if(!t)return;
+ const it=parseItem(t);
+ box.append(el("b",it.name),el("div",`${it.base}${it.rarity?" · "+it.rarity:""}`),el("small",`${it.cls||"Класс не указан"}${it.ilvl?" · уровень предмета "+it.ilvl:""}`));
+ it.mods.forEach(m=>box.append(el("div",m,"mline")))}
+$("#itemPaste").oninput=renderItemOut;
+// ---------- Инструменты ----------
+function calc(){const v=id=>+$("#"+id).value||0;
+  $("#dpsOut").textContent=Math.round(v("hit")*v("aps")*(1+Math.min(v("cc"),100)/100*v("cb")/100)).toLocaleString("ru")+" DPS"}
+$$("#hit,#aps,#cc,#cb").forEach(i=>i.oninput=calc);
+async function loadPrices(force){let c=null;try{c=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}
+ if(!force&&c&&Date.now()-c.at<3600e3&&c.lines.every(l=>l.icon!==undefined&&l.id))return c;
+ let d;
+ if(TAURI){d=await invoke("fetch_prices",{league:LEAGUE,force}).catch(e=>{throw new Error(String(e))})}
+ else{if(Date.now()-lastPriceReq<3000)throw new Error("слишком часто, подождите несколько секунд");lastPriceReq=Date.now();
+  const r=await fetch(`${PRICE_URL}?league=${encodeURIComponent(LEAGUE)}&type=Currency`);
+  if(!r.ok)throw new Error("poe.ninja HTTP "+r.status);d=await r.json()}
+ const names=Object.fromEntries(d.core.items.map(i=>[i.id,i.name])),icons=Object.fromEntries(d.core.items.map(i=>[i.id,i.image?"https://poe.ninja"+i.image:""]));
+ const data={at:Date.now(),primary:d.core.primary,lines:d.lines.map(l=>({id:l.id,name:names[l.id]||l.id,icon:icons[l.id]||"",price:l.primaryValue,volume:l.volumePrimaryValue})).sort((a,b)=>b.volume-a.volume)};
+ try{localStorage.setItem("poe2h_prices",JSON.stringify(data))}catch(e){}
+ return data}
+// Цены: каждая валюта картинкой, сумма в выбранной базе (по умолчанию Divine). Пересчёт: цена валюты / цена базы в основной валюте.
+const PRICE_BASE_KEY="poe2h_pricebase";
+function fmtPrice(x){if(!isFinite(x)||x<=0)return"—";if(x>=100)return Math.round(x).toLocaleString("ru");if(x>=1)return x.toFixed(2);if(x>=0.01)return x.toFixed(3);return"1 / "+Math.round(1/x)}
+function renderPriceCards(d){const t=$("#priceTable");t.textContent="";
+ const base=d.lines.find(l=>l.id===(localStorage.getItem(PRICE_BASE_KEY)||"divine"))||d.lines.find(l=>l.id==="divine")||null;
+ const bar=$("#priceBase");bar.textContent="";bar.append(el("span","Считать в:","wsLbl"));
+ const top=[...d.lines].sort((a,b)=>b.volume-a.volume).slice(0,8);
+ const pick=[...new Set([...["divine","chaos"].map(id=>d.lines.find(l=>l.id===id)).filter(Boolean),...top])].slice(0,8);
+ pick.forEach(l=>{const b=el("button","","wsBtn"+(base&&base.id===l.id?" on":""));if(l.icon)b.append(pic(l.icon));b.append(el("span",l.name));b.onclick=()=>{localStorage.setItem(PRICE_BASE_KEY,l.id);renderPriceCards(d)};bar.append(b)});
+ const denom=base?base.price:0;
+ d.lines.slice(0,80).forEach(l=>{const c=el("div","","pcard");
+  if(l.icon){const im=pic(l.icon);im.className="pcImg";c.append(im)}
+  c.append(el("b",l.name,"pcName"));
+  const v=base&&denom>0?l.price/denom:l.price;
+  c.append(el("div",base?fmtPrice(v):fmtPrice(l.price),"pcVal"));
+  c.append(el("small",base?base.name:d.primary,"pcUnit"));
+  c.append(el("small",`объём ${Math.round(l.volume).toLocaleString("ru")}`,"pcVol"));
+  t.append(c)})}
+async function showPrices(force){const info=$("#priceInfo"),t=$("#priceTable");t.textContent="";info.textContent="Загружаю…";
+ try{const d=await loadPrices(force);info.textContent=`Лига: ${LEAGUE} · обновлено ${new Date(d.at).toLocaleString("ru")}`;renderPriceCards(d)}
+ catch(e){info.textContent="Не загрузилось: "+e.message+(e instanceof TypeError?". Браузер не может обращаться к poe.ninja, нужна десктопная сборка":"")}}
+$("#priceRefresh").onclick=()=>showPrices(true);
+function renderCompare(){const a=$("#cA"),b=$("#cB");const keepA=a.value,keepB=b.value;a.textContent="";b.textContent="";
+ S.builds.forEach((x,i)=>{a.append(new Option(x.name,i));b.append(new Option(x.name,i))});
+ a.value=keepA!==""&&S.builds[keepA]?keepA:S.cur;b.value=keepB!==""&&S.builds[keepB]?keepB:(S.builds.length>1?(S.cur===0?1:0):S.cur);
+ const A=S.builds[a.value],Bd=S.builds[b.value],o=$("#cmpOut");o.textContent="";
+ const tbl=el("div");const head=el("div","","cmpRow");head.append(el("b","Слот"),el("b",A.name),el("b",Bd.name));tbl.append(head);
+ ALL_SLOTS.forEach(s=>{const x=A.items[s]?.name||"—",y=Bd.items[s]?.name||"—";const r=el("div","","cmpRow"+(x!==y?" diff":""));r.append(el("span",s),el("span",x),el("span",y));tbl.append(r)});
+ const names=bb=>(bb.gems||"").split("\n").flatMap(l=>l.split("+")).map(s=>s.trim()).filter(Boolean);
+ const ga=new Set(names(A)),gb=new Set(names(Bd));
+ o.append(tbl,el("h3","Камни"),el("small",`Только в «${A.name}»: ${[...ga].filter(g=>!gb.has(g)).join(", ")||"—"}`),el("small",`Только в «${Bd.name}»: ${[...gb].filter(g=>!ga.has(g)).join(", ")||"—"}`))}
+$("#cA").onchange=renderCompare;$("#cB").onchange=renderCompare;
+function renderTools(){calc();renderCompare();if(!$("#priceTable").children.length)showPrices(false)}
+
+// ---------- Данные ----------
+function renderData(){const box=$("#dataList");box.textContent="";
+ const row=(title,val,note)=>{const r=el("div","","");r.append(el("b",title),el("div",val),el("small",note||""));box.append(r)};
+ const rep=MAN.repoe;let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}
+ row("Справочные данные",rep?"загружены":"не загружены",rep?`Версия (Last-Modified): ${rep.version||"?"} · загружено ${new Date(rep.at).toLocaleString("ru")}`:"");
+ row("Дерево пассивок (движок poe2-toolkit, данные GGG)",TREE?`${Object.keys(TREE.nodes).length} узлов`:"не загружено",TREE_VER?`Патч: ${TREE_VER.patch} · собрано ${new Date(TREE_VER.built).toLocaleString("ru")} · ассеты локально в frontend/tree-assets`:"Ассеты собираются: tools/tree-build");
+ row("Цены (poe.ninja)",pr?`${pr.lines.length} валют`:"не загружены",pr?`Обновлено ${new Date(pr.at).toLocaleString("ru")}`:"Обновляются во вкладке «Инструменты»");}$("#dataCheck").onclick=()=>refreshData(false);
+$("#dataFull").onclick=()=>refreshData(true);
+
+// ---------- Настройки агента ----------
+const DEFAULT_MODEL={claude:"claude-sonnet-5-5",openai:""};
+function renderSettings(){syncSettingsUI();$("#prov").value=SET.provider;$("#key").value=KEY;$("#remember").checked=!!SET.remember;
+ $("#rememberWrap").style.display=TAURI?"flex":"none";fillModels()}
+function fillModels(){const sel=$("#model"),list=SET.models[SET.provider]||[];sel.textContent="";
+ if(!list.length){const v=SET.model||DEFAULT_MODEL[SET.provider]||"";sel.append(new Option(v||"— загрузите список —",v));$("#modelStatus").textContent="Нажмите «Загрузить список моделей», чтобы выбрать из доступных.";return}
+ list.forEach(m=>sel.append(new Option(m.name,m.id)));
+ if(!list.some(m=>m.id===SET.model))SET.model=list[0].id;sel.value=SET.model;$("#modelStatus").textContent=`Доступно моделей: ${list.length}`}
+$("#model").onchange=e=>{SET.model=e.target.value;saveSettings()};
+$("#prov").onchange=async e=>{SET.provider=e.target.value;SET.model=SET.model&&SET.provider==="claude"&&!SET.model.startsWith("gpt")?SET.model:(DEFAULT_MODEL[SET.provider]||"");
+ KEY=TAURI&&SET.remember?await invoke("load_key",{provider:SET.provider}).catch(()=>""):"";$("#key").value=KEY;saveSettings();fillModels()};
+$("#key").oninput=e=>{KEY=e.target.value.trim()};
+$("#key").onchange=()=>{if(TAURI&&SET.remember&&KEY)invoke("save_key",{provider:SET.provider,key:KEY}).catch(()=>{})};
+$("#remember").onchange=e=>{SET.remember=e.target.checked;saveSettings();if(SET.remember&&KEY)invoke("save_key",{provider:SET.provider,key:KEY}).catch(()=>{})};
+$("#loadModels").onclick=async()=>{const p=SET.provider;$("#modelStatus").textContent="Загружаю список…";
+ try{let list=[];
+  if(p==="claude"){let after="";for(let i=0;i<10;i++){const d=await getJSON("https://api.anthropic.com/v1/models?limit=100"+(after?"&after_id="+encodeURIComponent(after):""),
+    {"x-api-key":KEY,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"});
+    list.push(...d.data.map(m=>({id:m.id,name:m.display_name||m.id})));if(!d.has_more)break;after=d.last_id}}
+  else{const d=await getJSON("https://api.openai.com/v1/models",{authorization:"Bearer "+KEY});
+   list=d.data.map(m=>({id:m.id,name:m.id})).filter(m=>/^(gpt-|o\d|codex)/i.test(m.id)).sort((a,b)=>b.id.localeCompare(a.id))}
+  SET.models[p]=list;saveSettings();fillModels()}
+ catch(e){$("#modelStatus").textContent="Не удалось загрузить модели: "+e.message}};
+
+// ---------- Интерфейс: тема, масштаб, узлы, полный экран ----------
+function applyTheme(){document.documentElement.dataset.theme=SET.theme||"system";readColors();queueDraw()}
+async function applyUiZoom(){const z=(SET.uiZoom||100)/100;
+ try{if(TAURI){await window.__TAURI__.webview.getCurrentWebview().setZoom(z);document.body.style.zoom=""}
+     else{document.body.style.zoom=String(z)}}
+ catch(e){document.body.style.zoom=String(z)}
+ $("#uiZoomVal").textContent=(SET.uiZoom||100)+"%"}
+async function toggleFullscreen(){try{
+ if(TAURI){const w=window.__TAURI__.window.getCurrentWindow();await w.setFullscreen(!(await w.isFullscreen()))}
+ else if(!document.fullscreenElement){await document.documentElement.requestFullscreen()}
+ else{await document.exitFullscreen()}}
+ catch(e){flash("Полный экран недоступен: "+e.message)}}
+function syncSettingsUI(){$("#theme").value=SET.theme||"system";$("#uiZoom").value=SET.uiZoom||100;$("#uiZoomVal").textContent=(SET.uiZoom||100)+"%";
+ $("#nodeScale").value=SET.nodeScale||1.6;$("#nodeScaleVal").textContent=(SET.nodeScale||1.6).toFixed(1)+"×"}
+$("#theme").onchange=e=>{SET.theme=e.target.value;saveSettings();applyTheme()};
+$("#uiZoom").oninput=e=>{SET.uiZoom=+e.target.value;saveSettings();applyUiZoom()};
+$("#nodeScale").oninput=e=>{SET.nodeScale=+e.target.value;$("#nodeScaleVal").textContent=SET.nodeScale.toFixed(1)+"×";saveSettings();queueDraw()};
+$("#fsBtn").onclick=toggleFullscreen;
+$("#resetUi").onclick=()=>{SET.theme="system";SET.uiZoom=100;SET.nodeScale=1.6;saveSettings();applyTheme();applyUiZoom();syncSettingsUI();queueDraw()};
+document.addEventListener("keydown",e=>{
+ if(e.key==="F11"){e.preventDefault();toggleFullscreen();return}
+ if((e.ctrlKey||e.metaKey)&&["=","+","-","0"].includes(e.key)){e.preventDefault();
+  SET.uiZoom=e.key==="0"?100:Math.min(180,Math.max(60,(SET.uiZoom||100)+(e.key==="-"?-10:10)));saveSettings();applyUiZoom();syncSettingsUI()}});
+
+// ---------- Агент ----------
+// База знаний агента: сводки из frontend/agent-knowledge (своими словами, со ссылками на источники)
+let AKNOW="";
+const AK_FILES=["patch-1.0c.md","currency-farming.md","meta-chance-orbs.md","crafting-fracturing.md"];
+async function loadAgentKnowledge(){const parts=await Promise.all(AK_FILES.map(f=>fetch("agent-knowledge/"+f).then(r=>r.ok?r.text():"").catch(()=>"")));AKNOW=parts.filter(Boolean).join("\n\n")}
+function system(){return `Ты помощник по Path of Exile 2 внутри приложения PoE2 Helper. Общайся естественно и по-человечески. На приветствие и простые реплики отвечай коротко, без пересказа чего-либо о билдах и приложении.
+Про механики (что именно даёт атрибут, как работает эффект) не утверждай без проверки: ищи через web_search или прямо скажи, что не проверял. Для советов (куда вложить очки, что усилит билд, какой буст дать) сначала посмотри билд: build_summary, затем suggest_tree_nodes с нужной целью. Объясни выбор простыми словами: что даёт узел, почему подходит к этому билду и заметкам. Не выдумывай узлы, которых нет в результатах. Данные открытого билда приходят в сообщении отдельным блоком, только когда пользователь спрашивает о своём билде. Тогда опирайся на него. Без такого запроса о билде не упоминай.
+Для точных чисел (урон, цены, шансы, очки) вызывай инструменты, не считай в уме. Факты о патчах и модах ищи в вебе: сначала официальные патчноуты, затем вики. Если данные устарели или их нет, так и скажи. Не предлагай ботов и автоматизацию торговли.
+Версия игры: 1.0.0b, лига ${LEAGUE}. Сегодня ${new Date().toLocaleDateString("ru")}.
+Отвечай на языке пользователя простым текстом без Markdown. Названия предметов и умений оставляй на английском.${AKNOW?"\n\nБаза знаний приложения (сводки, не исчерпывающие; для важного проверь через инструменты или web_search):\n"+AKNOW:""}`}
+function vis2(id,asc){const n=TREE.nodes[id];return !!n&&(!n.a||n.a===asc)}
+const TOOLS=[
+ {name:"search_items",description:"Поиск предмета в локальной базе RePoE (название на английском). До 10 совпадений.",params:{query:{type:"string"}},required:["query"],
+  run:({query})=>DB.filter(d=>d.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,10).map(d=>({name:d.name,unique:d.unique,class:d.cls}))},
+ {name:"search_gems",description:"Поиск камня (умения или поддержки) в локальной базе RePoE.",params:{query:{type:"string"}},required:["query"],
+  run:({query})=>GEMS.filter(g=>g.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,10).map(g=>g.name)},
+ {name:"find_tree_node",description:"Поиск узла дерева пассивок по названию (видимые узлы текущего билда). Возвращает тип, эффекты и выбран ли узел.",params:{query:{type:"string"}},required:["query"],
+  run:({query})=>{if(!TREE)return{error:"дерево не загружено"};const b=B(),q=String(query).toLowerCase();
+   return Object.entries(TREE.nodes).filter(([id,n])=>(!n.a||n.a===b.tree.asc)&&n.n.toLowerCase().includes(q)).slice(0,10)
+    .map(([id,n])=>({id,name:n.n,kind:n.k,stats:n.st,allocated:b.tree.nodes.includes(id)}))}},
+ {name:"get_prices",description:"Цены валют с poe.ninja за текущую лигу, в основной валюте. query необязателен.",params:{query:{type:"string"}},required:[],
+  run:async({query})=>{const d=await loadPrices(false);return{primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,volume:Math.round(l.volume)}))}}},
+ {name:"search_mods",description:"Моды для основы и уровня предмета с шансами выпадения (веса RePoE). gen: prefix или suffix, необязательно.",params:{base:{type:"string"},ilvl:{type:"number"},gen:{type:"string"}},required:["base","ilvl"],
+  run:({base,ilvl,gen})=>{const b=baseByName(base)||BASES.find(x=>x.name.toLowerCase().includes(String(base).toLowerCase()));if(!b)return{error:"база не найдена"};
+   if(!MODS.length)return{error:"моды ещё не загружены"};
+   const gens=gen?[gen]:["prefix","suffix"];
+   return{base:b.name,pools:Object.fromEntries(gens.map(g=>[g,craftPool(b,+ilvl,g).slice(0,25).map(x=>({mod:x.m.text,required_level:x.m.rl,chance_pct:+(x.p*100).toFixed(2)}))]))}}},
+ {name:"parse_item",description:"Разбор текста предмета, скопированного в игре (Ctrl+C): редкость, основа, уровень, моды.",params:{text:{type:"string"}},required:["text"],run:({text})=>parseItem(text)},
+  {name:"build_summary",description:"Сводка открытого билда: название, класс, ассенданси, очки, узлы, камни, снаряжение, заметки. Вызывай, когда нужен полный обзор билда.",params:{},required:[],
+  run:()=>{const b=B();const st=TREE?TREE.starts[b.tree.cls]:null;const counts=TREE?countTree(b.tree.nodes,b.tree.cls,b.tree.asc):null;
+   return{name:b.name,class:TREE?.classes.find(c=>c.id===b.tree.cls)?.name||"",ascendancy:b.tree.asc||"нет",
+    points_total:b.tree.total??null,points_total_note:b.tree.total==null?"не задано (в файле Build Planner нет общего числа очков)":undefined,points_spent:counts?counts.main:null,asc_points_spent:counts?counts.asc:null,
+    gems:(b.gems||"").split("\n").filter(l=>l.trim()),
+    equipment:Object.entries(b.items).map(([s,it])=>({slot:s,item:it.name})),
+    slot_hints:b.slotHints||{},notes:(b.notes||"").slice(0,800),stages:b.stages||[]}}},
+ {name:"suggest_tree_nodes",description:"Подбор узлов дерева для свободных очков: узлы, соединённые с уже выбранными, отсортированные по совпадению с целью (focus: ключевые слова вроде life, cold, spell, crit, minion) и по типу (кейстоун, нотабл важнее малого узла). Возвращает названия и эффекты.",params:{focus:{type:"string"},count:{type:"number"}},required:["focus"],
+  run:({focus,count})=>{if(!TREE)return{error:"дерево не загружено"};const b=B();const n=Math.min(+count||5,15);
+   const alloc=new Set((b.tree.nodes||[]).map(String));const st=TREE.starts[b.tree.cls];alloc.add(String(st));
+   const words=String(focus||"").toLowerCase().split(/[\s,]+/).filter(w=>w.length>=3);
+   const kindW={keystone:3,notable:2,jewel:1,normal:0.5,mastery:0,attribute:0.5};
+   const cands=new Set();for(const a of alloc)for(const x of ADJ.get(a)||[])if(!alloc.has(x)&&vis2(x,b.tree.asc))cands.add(x);
+   const scored=[...cands].map(id=>{const nd=TREE.nodes[id];const text=(nd.n+" "+nd.st).toLowerCase();
+     const hits=words.filter(w=>text.includes(w)).length;
+     return{id,name:nd.n,kind:nd.k,stats:nd.st.split("\n").slice(0,4),score:hits*2+(kindW[nd.k]||0),hits}})
+    .filter(x=>x.name&&x.score>0).sort((a,b)=>b.score-a.score).slice(0,n);
+   return{focus,points_left:b.tree.total?Math.max(0,b.tree.total-(countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws)?.main||0)):"не задано",
+    candidates:scored,note:scored.length?"Выбирай из кандидатов, объясни почему; не выдумывай узлы, которых нет в списке.":"Подходящих узлов рядом нет: уточни цель или проверь ветку."}}},
+ {name:"get_data_status",description:"Версии и время загрузки данных: база RePoE, дерево, цены.",params:{},required:[],
+  run:()=>{let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}return{repoe:MAN.repoe||null,tree:MAN.tree||null,prices_at:pr?new Date(pr.at).toISOString():null,items:DB.length,gems:GEMS.length}}},
+ {name:"calc_dps",description:"DPS по формуле приложения: удар × скорость × (1 + шанс крита × бонус крит. урона).",params:{hit:{type:"number"},aps:{type:"number"},crit_chance_pct:{type:"number"},crit_bonus_pct:{type:"number"}},required:["hit","aps","crit_chance_pct","crit_bonus_pct"],
+  run:a=>({dps:Math.round(a.hit*a.aps*(1+Math.min(a.crit_chance_pct,100)/100*a.crit_bonus_pct/100))})},
+ {name:"calc_craft",description:"Ожидаемое число попыток крафта по шансу за попытку (%) и числу попыток по карману.",params:{chance_pct:{type:"number"},attempts:{type:"number"}},required:["chance_pct","attempts"],
+  run:a=>{const p=Math.min(a.chance_pct/100,1);return p>0?{expected_attempts:+(1/p).toFixed(1),chance_to_succeed_pct:+((1-(1-p)**a.attempts)*100).toFixed(0)}:{error:"chance_pct must be > 0"}}}
+];
+async function runTool(name,input){const t=TOOLS.find(x=>x.name===name);if(!t)return{error:"unknown tool "+name};try{return await t.run(input||{})}catch(e){return{error:e.message}}}
+function say(text,cls="",links=[]){const d=document.createElement("div");d.className="msg "+cls;d.textContent=text;
+ new Map(links.map(l=>[l.url,l.title])).forEach((title,url)=>{if(!/^https?:/.test(url))return;const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.textContent=title||url;d.append(a)});
+ $("#log").append(d);d.scrollIntoView({block:"nearest"});return d}
+async function post(url,headers,body){const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify(body)});
+ const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error?.message||"HTTP "+r.status);return data}
+const providers={
+ async claude(messages,key,model,onStatus){
+  const claudeTools=TOOLS.map(t=>({name:t.name,description:t.description,input_schema:{type:"object",properties:t.params,required:t.required}}));
+  const tools=[{type:"web_search_20250305",name:"web_search",max_uses:4},...claudeTools];
+  let msgs=[...messages],text=[],links=[],uin=0,uout=0;
+  for(let round=0;round<8;round++){
+   const d=await post("https://api.anthropic.com/v1/messages",{"x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},{model,max_tokens:4096,system:system(),messages:msgs,tools});
+   uin+=d.usage?.input_tokens||0;uout+=d.usage?.output_tokens||0;
+   for(const b of d.content){
+    if(b.type==="text"){text.push(b.text);(b.citations||[]).forEach(c=>c.url&&links.push({url:c.url,title:c.title}))}
+    if(b.type==="web_search_tool_result"&&Array.isArray(b.content))b.content.forEach(c=>c.url&&links.push({url:c.url,title:c.title}));
+   }
+   if(d.stop_reason==="pause_turn"){msgs.push({role:"assistant",content:d.content});continue}
+   if(d.stop_reason!=="tool_use")break;
+   msgs.push({role:"assistant",content:d.content});
+   const results=[];
+   for(const b of d.content.filter(b=>b.type==="tool_use")){onStatus?.(b.name);results.push({type:"tool_result",tool_use_id:b.id,content:JSON.stringify(await runTool(b.name,b.input))})}
+   msgs.push({role:"user",content:results});
+  }
+  return{text:text.join(""),links,usage:{in:uin,out:uout}}},
+ async openai(messages,key,model,onStatus){
+  const tools=[{type:"web_search"},...TOOLS.map(t=>({type:"function",name:t.name,description:t.description,parameters:{type:"object",properties:t.params,required:t.required},strict:false}))];
+  let input=messages,prev=null,text=[],links=[],uin=0,uout=0;
+  for(let round=0;round<8;round++){
+   const body={model,instructions:system(),input,tools};if(prev)body.previous_response_id=prev;
+   const d=await post("https://api.openai.com/v1/responses",{authorization:"Bearer "+key},body);
+   uin+=d.usage?.input_tokens||0;uout+=d.usage?.output_tokens||0;prev=d.id;
+   for(const o of d.output.filter(o=>o.type==="message"))for(const p of o.content||[]){if(p.text)text.push(p.text);(p.annotations||[]).forEach(a=>a.url&&links.push({url:a.url,title:a.title}))}
+   const calls=d.output.filter(o=>o.type==="function_call");
+   if(!calls.length)break;
+   input=[];for(const c of calls){onStatus?.(c.name);input.push({type:"function_call_output",call_id:c.call_id,output:JSON.stringify(await runTool(c.name,JSON.parse(c.arguments||"{}")))})}
+  }
+  return{text:text.join(""),links,usage:{in:uin,out:uout}}}
+};
+let history=[];
+// Билд уходит в запрос только если вопрос о нём (или включена галочка): приветствие не тянет данные билда
+const BUILD_RE=/билд|буст|прирост|куда.*очк|очк.*(куда|потрат|вложит)|улучш|дерев|узел|предмет|снаряж|шмот|камн|умени|саппорт|поддерж|этап|прокач|dps|дпс|урон|крафт|цен|стоит|ассенд|класс|сравн|экипир|пассив|очк|моды?\b|валют|дроп|слот/i;
+async function send(){const q=$("#q").value.trim();if(!q||busy)return;
+ if(!KEY||!SET.model){setView("settings");flash("Введите ключ и выберите модель в Настройках");return}
+ const wantBuild=$("#attachBuild").checked||BUILD_RE.test(q);
+ const content=wantBuild?`${q}\n\n[Открытый билд пользователя, JSON]\n${JSON.stringify(B())}`:q;
+ const msg={role:"user",content};
+ busy=true;$("#send").disabled=true;say(q,"me");$("#q").value="";const wait=say("Думаю…");
+ try{const r=await providers[SET.provider]([...history,msg],KEY,SET.model,n=>{wait.textContent="Думаю… ("+n+")"});
+  wait.remove();say(r.text||"Пустой ответ. Попробуйте переформулировать.","",r.links);
+  usage.in+=r.usage.in;usage.out+=r.usage.out;
+  $("#log").append(el("div",`Токены за ответ: вход ${r.usage.in}, выход ${r.usage.out}`,"tok"));
+  $("#usage").textContent=`За сессию: вход ${usage.in}, выход ${usage.out}`;
+  // В истории только реплики, без JSON билда: контекст не раздувается
+  if(r.text)history.push({role:"user",content:q},{role:"assistant",content:r.text})}
+ catch(e){wait.textContent="Запрос не прошёл: "+e.message+". Проверьте ключ, модель и сеть.";$("#q").value=q}
+ busy=false;$("#send").disabled=false}
+$("#send").onclick=send;
+$("#send").onclick=send;
+$("#q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};
+
+// ---------- Build Planner: файлы *.build (схема из официальной документации GGG) ----------
+let STR2SKILL={},SKILL2STR={},GEMSEG2NAME={},NAME2GEMSEG={};
+const segOf=id=>String(id||"").split("/").pop();
+// Соответствия: строковый id пассивы <-> числовой id узла, имя гема <-> последний сегмент Metadata-пути
+let RAWTREE=null;
+function indexBP(){STR2SKILL={};SKILL2STR={};
+ // stringId есть в сыром data.json (адаптер tree-core его не переносит)
+ if(RAWTREE)for(const [k,n] of Object.entries(RAWTREE.nodes||{})){if(n.stringId){STR2SKILL[n.stringId]=String(k);SKILL2STR[String(k)]=n.stringId}}
+ GEMSEG2NAME={};NAME2GEMSEG={};
+ for(const g of GEMS)if(g.seg){GEMSEG2NAME[g.seg]=g.name;NAME2GEMSEG[g.name.toLowerCase()]=g.seg}}
+function gemNameOf(sk){const id=typeof sk==="string"?sk:sk.id;const seg=segOf(id);return GEMSEG2NAME[seg]||seg}
+function gemIdOf(name){const seg=NAME2GEMSEG[String(name).trim().toLowerCase()];return seg?"Metadata/Items/Gems/"+seg:null}
+function ascByInternal(internal){for(const c of CLS_JSON||[])for(const a of c.ascendancies||[])if(a.internalId===internal)return{id:a.id,classId:c.id};return null}
+
+// Файл Build Planner -> билд приложения
+function bpSlot(id){const digit=(String(id).match(/\d+$/)||[""])[0],k=String(id).toLowerCase().replace(/\d+$/,"");
+ const map={weapon:digit==="2"?"Weapon 2":"Weapon 1",offhand:digit==="2"?"Offhand 2":"Offhand 1",helm:"Helmet",helmet:"Helmet",body:"Body Armour",bodyarmour:"Body Armour",chest:"Body Armour",gloves:"Gloves",glove:"Gloves",boots:"Boots",boot:"Boots",amulet:"Amulet",ring:digit==="2"?"Ring 2":"Ring 1",belt:"Belt"};
+ return map[k]||null}
+function slotHintsFrom(list){const out={};list.forEach(s=>{const sl=bpSlot(s.inventory_id);if(!sl)return;
+ const lines=String(s.additional_text||"").split("\n").map(x=>x.trim()).filter(Boolean);
+ out[sl]={name:s.unique_name||lines[0]||"",text:(s.unique_name?lines:lines.slice(1)).join("\n")}});return out}
+// Файлы папки Build Planner: "Act 1-2 - [1.0] Cold Disciple of Varash.build" и т.п. — это один билд по стадиям.
+// Стадия — часть имени до " - ", общее имя билда — после. Главный билд — последняя стадия (энд гейм).
+const STAGE_RANK={"Act 1-2":1,"Act 4":2,"Act 5-6":3,"Early-Mid Game":4,"1st Ascendancy":5,"2nd Ascendancy":6,"End Game":7};
+function bpStageKey(fname){const base=String(fname||"").replace(/\.build$/i,"").trim();const i=base.indexOf(" - ");
+ return i>=0?{stage:base.slice(0,i).trim(),key:base.slice(i+3).trim()}:{stage:"",key:base}}
+// Игра обрезает имя в названиях файлов ("Varash", "Varasht", "Varashta" — один билд): ключ, который начинается с более короткого, относим к нему
+function bpCanonKeys(keys){const roots=[],canon=new Map();for(const k of [...keys].sort((x,y)=>x.length-y.length)){
+ const r=roots.find(x=>x.length>=10&&k.toLowerCase().startsWith(x.toLowerCase()));if(r!==undefined)canon.set(k,r);else{roots.push(k);canon.set(k,k)}}return canon}
+function importBpFolder(files){const groups=new Map();
+ for(const f of files){let j;try{j=JSON.parse(f.data)}catch(e){continue}
+  const {stage,key}=bpStageKey(f.name||j.name);if(!groups.has(key))groups.set(key,[]);groups.get(key).push({stage,j,mod:f.modified})}
+ let n=0;
+ const canon=bpCanonKeys([...groups.keys()]);const merged=new Map(),names=new Map();
+ for(const [k,it] of groups){const r=canon.get(k);if(!merged.has(r))merged.set(r,[]);merged.get(r).push(...it);if(!names.has(r)||k.length>names.get(r).length)names.set(r,k)}
+ for(const [key,items] of merged){
+  items.sort((x,y)=>(STAGE_RANK[x.stage]||99)-(STAGE_RANK[y.stage]||99)||x.stage.localeCompare(y.stage));
+  const b=fromBuildJson(items[items.length-1].j);
+  b.name=(names.get(key)||key).replace(/^\[[^\]]+\]\s*/,"")||key;
+  b.variants=items.length>1?items.map(({stage,j})=>{const v=fromBuildJson(j);return{name:stage||"Билд",gems:v.gems,slotHints:v.slotHints,nodes:v.tree.nodes,cls:v.tree.cls,asc:v.tree.asc,ws:v.tree.ws||{}}}):[];
+  b.updated=Math.max(0,...items.map(x=>x.mod||0))||undefined;
+  const ex=S.builds.find(x=>x.name===b.name&&x.group==="foreign"&&x.author===b.author);
+  if(ex){ex.slotHints=b.slotHints;ex.bpMissing=b.bpMissing;ex.variants=b.variants;ex.updated=b.updated;continue}
+  S.builds.push(b);n++}
+ return n}
+function fromBuildJson(j){
+ if(!j||typeof j!=="object"||(!Array.isArray(j.passives)&&!Array.isArray(j.skills)))throw new Error("Не похоже на файл Build Planner (нет passives и skills)");
+ const b=blank(j.name||"Импорт Build Planner","foreign");b.source="bp";
+ b.author=j.author||"";b.link=j.link||"";
+ b.notes=[j.description||"",...(j.inventory_slots||[]).map(s=>`Слот ${s.inventory_id}${s.unique_name?" ("+s.unique_name+")":""}: ${s.additional_text||""}`.trim())].filter(Boolean).join("\n");
+ b.gems=(j.skills||[]).map(sk=>[gemNameOf(sk),...(sk.support_skills||[]).map(gemNameOf)].filter(Boolean).join(" + ")).filter(Boolean).join("\n");
+ const asc=j.ascendancy?ascByInternal(j.ascendancy):null;
+ if(asc){b.tree.asc=asc.id;b.tree.cls=asc.classId}
+ const ids=(j.passives||[]).map(p=>typeof p==="string"?p:p.id);
+ b.tree.nodes=[...new Set(ids.map(s=>STR2SKILL[s]).filter(Boolean))];
+ b.tree.ws={};(j.passives||[]).forEach(p=>{if(p&&typeof p==='object'&&(p.weapon_set===1||p.weapon_set===2)){const k=STR2SKILL[p.id];if(k)b.tree.ws[String(k)]=p.weapon_set}});
+ b.bpMissing=ids.filter(s=>!STR2SKILL[s]).length;
+ b.slotHints=slotHintsFrom(j.inventory_slots||[]);
+ return b}
+
+// Билд приложения -> файл Build Planner (ключи из документации: name, author, link, description, ascendancy, passives, skills)
+function toBuildJson(b){
+ const ascInternal=(CLS_JSON||[]).flatMap(c=>c.ascendancies||[]).find(a=>a.id===b.tree.asc)?.internalId||"";
+ const cls=b.tree.cls;const start=TREE?String(TREE.starts[cls]):"";
+ const passives=(b.tree.nodes||[]).filter(id=>id!==start&&SKILL2STR[id]).map(id=>SKILL2STR[id]);
+ const lines=(b.gems||"").split("\n").map(l=>l.split("+").map(x=>x.trim()).filter(Boolean)).filter(p=>p.length);
+ const skills=lines.map(([main,...sup])=>{const id=gemIdOf(main);if(!id)return null;
+  const o={id};const sids=sup.map(gemIdOf).filter(Boolean);if(sids.length)o.support_skills=sids;return o}).filter(Boolean);
+ const out={name:b.name||"Билд",author:b.author||"",link:b.link||"",description:b.notes||"",passives,skills};
+ if(ascInternal)out.ascendancy=ascInternal;
+ return out}
+
+// Диалоги и кнопки
+async function importBuildFile(file){const text=await file.text();const j=JSON.parse(text);
+ const b=fromBuildJson(j);addBuild(b);
+ flash(`Импорт «${b.name}»: пассив ${b.tree.nodes.length}${b.bpMissing?", не найдено "+b.bpMissing:""}`)}
+$("#bpImport").onclick=()=>$("#bpFile").click();
+const addM=document.querySelector(".addMenu");
+if(addM)addM.addEventListener("toggle",()=>{const list=addM.querySelector(".addList");if(!addM.open){list.style.cssText="";return}
+ const r=addM.querySelector(".addBtn").getBoundingClientRect();list.style.cssText=`position:fixed;left:${r.left}px;width:${r.width}px;bottom:${innerHeight-r.top+6}px;top:auto;z-index:100`});
+document.querySelectorAll(".addList button").forEach(x=>x.addEventListener("click",()=>{const m=document.querySelector(".addMenu");if(m)m.open=false}));
+$("#bpFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{await importBuildFile(f)}catch(err){flash("Не удалось импортировать: "+err.message)}
+ e.target.value=""};
+$("#bpFolder").onclick=async()=>{
+ if(!TAURI){flash("Папка игры доступна в десктопном приложении");return}
+ try{const files=await invoke("bp_list");
+  if(!files.length){flash("В папке BuildPlanner нет файлов *.build");return}
+  const n=importBpFolder(files);
+  if(n){S.cur=S.builds.length-1;setView("build");setTab("overview");renderAll();save()}
+  flash(`Из папки игры: импортировано ${n} из ${files.length}`)}
+ catch(e){flash("Папка Build Planner: "+e)}};
+$("#bpExport").onclick=async()=>{
+ const j=toBuildJson(B());const text=JSON.stringify(j,null,2);
+ if(TAURI){try{const path=await invoke("bp_write",{name:B().name,data:text});flash("Записано в папку игры: "+path)}
+  catch(e){flash("Не записалось: "+e)}return}
+ const a=el("a");const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.href=url;a.download=(B().name||"build").replace(/[\\/:*?"<>|]+/g,"_")+".build";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ flash("Файл .build скачан")};
+
+// ---------- Тултипы игры (poe2-toolkit/tooltip-core, MIT; арт из tooltip-assets) ----------
+let TT=null,TTDATA=null,TTICON=null;
+async function loadTooltips(){try{TT=await import("./vendor/tooltip-core/index.js");
+ [TTDATA,TTICON]=await Promise.all(["tooltip-assets/data.json","tooltip-assets/icons-index.json"].map(p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p);return r.json()})))}
+ catch(e){TT=null}}
+function ttIcon(name){if(!name||!TTICON)return null;const f=name.replace(/\.dds$/i,"")+(/\.png$/i.test(name)?"":".png");
+ const k=TTICON[f]||TTICON[name];return k?"tooltip-assets/"+k:null}
+function ttColour(c){return (TTDATA&&TTDATA.colours[c])||c}
+function ttSpans(line,parent){line.forEach(sp=>{const e=el("span",sp.text);e.style.color=ttColour(sp.colour);if(sp.keyword)e.className="keyw";parent.append(e)})}
+// Отрисовка структуры тултипа игры: шапка (левая, средняя, правая часть), строки по секциям
+function renderTT(box,tip){box.textContent="";
+ if(tip.header){const h=el("div","","ttHdr");const L=ttIcon(tip.header.left),M=ttIcon(tip.header.middle),R=ttIcon(tip.header.right);
+  if(L){const i=el("img");i.src=L;h.append(i)}
+  const mid=el("div","","ttMid");if(M)mid.style.backgroundImage=`url("${M}")`;
+  const t=el("div","","ttTitle");ttSpans(tip.title,t);mid.append(t);h.append(mid);
+  if(R){const i=el("img");i.src=R;h.append(i)}
+  box.append(h)}
+ else{const t=el("div","","ttTitle ttPlain");ttSpans(tip.title,t);box.append(t)}
+ tip.sections.forEach((sec,si)=>{if(si>0)box.append(el("div","","ttSep"));
+  const s=el("div","",tip.align==="center"?"ttSec center":"ttSec");
+  sec.forEach(line=>{const d=el("div","","ttLine");ttSpans(line,d);s.append(d)});
+  box.append(s)})}
+function gameTip(input){if(!TT||!TTDATA)return null;try{return TT.buildTooltip(input,TTDATA)||null}catch(e){console.warn("tooltip",e);return null}}
+// Предметы для тултипа игры: данные item-extractor / mod-extractor (frontend/item-assets, локально, не в git)
+let ITEMDATA=null,ITEMDATA_P=null;
+function loadItemData(){if(!ITEMDATA_P)ITEMDATA_P=Promise.all(["item-assets/items.json","item-assets/mods.json","item-assets/descriptions.json"].map(p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p);return r.json()})))
+ .then(([items,mods,desc])=>{ITEMDATA={items,mods,desc,index:modIndex(mods)};return ITEMDATA})
+ .catch(e=>{console.warn("item data",e);ITEMDATA_P=null;return null});return ITEMDATA_P}
+// Строка мода без чисел: "+(9-16) to Armour" и "+12 to Armour" совпадают как "+# to Armour"
+function normStat(s){return s.replace(/\(\d+(?:\.\d+)?-\d+(?:\.\d+)?\)/g,"#").replace(/\d+(?:\.\d+)?/g,"#")}
+function modIndex(mods){const idx=new Map();for(const[id,m]of Object.entries(mods)){const st=m.stats||[];if(st.length!==1||st[0].includes("\n"))continue;
+ const k=normStat(st[0]),n=(k.match(/#/g)||[]).length;if(!n||(m.rolls||[]).length!==n)continue;
+ if(!idx.has(k))idx.set(k,[]);idx.get(k).push({id,rolls:m.rolls})}return idx}
+function matchMod(line,idx){const cands=idx.get(normStat(line));if(!cands)return null;const vals=(line.match(/\d+(?:\.\d+)?/g)||[]).map(Number);
+ const fit=cands.find(c=>c.rolls.every((r,i)=>vals[i]>=r.min&&vals[i]<=r.max))||cands[0];return{id:fit.id,values:vals}}
+// Тултип предмета по тексту (как в игре). null, если данных мало: тогда остаётся текстовый тултип
+// Камни и поддержки: тултип игры из gem-assets (gem-extractor). Файл большой, грузится при первом наведении
+let GEMDATA=null,GEMDATA_P=null,GEM_NAME=null;
+function loadGemData(){if(!GEMDATA_P)GEMDATA_P=fetch("gem-assets/gems.json").then(r=>{if(!r.ok)throw new Error("gem-assets");return r.json()})
+ .then(d=>{GEMDATA=d;GEM_NAME=new Map(Object.entries(d.gems).map(([id,g])=>[String(g.name).toLowerCase(),id]));return d})
+ .catch(e=>{console.warn("gems",e);GEMDATA_P=null;return null});return GEMDATA_P}
+function gemTooltipByName(name){if(!GEMDATA||!TT)return null;const id=GEM_NAME.get(String(name||"").toLowerCase());if(!id)return null;
+ return gameTip({kind:"gem",gem:GEMDATA.gems[id],scaling:GEMDATA.scaling[id],requirement:GEMDATA.requirements[id]})}
+function showGemTip(name,x,y){if(!GEMDATA){loadGemData().then(d=>{if(d)showGemTip(name,x,y)});return}
+ const t=gemTooltipByName(name);if(!t)return;if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
+ TIP.textContent="";TIP.className="tip poe gtip";renderTT(TIP,t);TIP.hidden=false;positionTip(x,y)}
+function gemHover(node,name){node.onmouseenter=e=>showGemTip(name,e.clientX,e.clientY);node.onmousemove=e=>positionTip(e.clientX,e.clientY);node.onmouseleave=hideTip}
+// Редактор модов предмета из базы: моды подбираются по тегам основы (как в игре) и уровню предмета, значения — в диапазонах мода
+function modText(m,vals){let i=0;const line=(m.stats||[])[0]||m.name||"";return line.replace(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g,(_,a,b)=>String(vals&&vals[i]!==undefined?vals[i++]:(i++,a)))}
+function eligibleMods(name,ilvl){const it=ITEMDATA.items[name];const tags=new Set(it&&it.tags||[]);
+ return Object.entries(ITEMDATA.mods).filter(([,m])=>m.domain==="Item"&&(m.generationType==="Prefix"||m.generationType==="Suffix")&&(m.level||0)<=ilvl&&(m.spawnWeights||[]).some(w=>w.weight>0&&tags.has(w.tag))).map(([id,m])=>({id,m}))}
+function modLimits(list){const pre=list.filter(x=>ITEMDATA.mods[x.id]&&ITEMDATA.mods[x.id].generationType==="Prefix").length,suf=list.length-pre;return{pre,suf}}
+let MODSLOT=null,MODFILT="all";
+function openModEditor(slot){const it=B().items[slot];if(!it||!ITEMDATA)return;MODSLOT=slot;MODFILT="all";$("#modFind").value="";
+ document.querySelectorAll(".modFilter button").forEach(x=>x.classList.toggle("on",x.dataset.f==="all"));
+ const v=ITEMDATA.items[it.name];const ok=!!v&&(v.rarity==="normal"||v.rarity==="unique");
+ $("#modTitle").textContent=`${it.name} · моды`;
+ $("#modNote").textContent=!ok?"Для этого предмета нет данных о модах.":(v.rarity==="unique"?"Моды уникала в данных игры не указаны: выберите их вручную справа (поиск по тексту). Значения меняются внутри диапазона мода.":"Слева — моды предмета, справа — подходящие по тегам основы и уровню. Значения меняются внутри диапазона мода.");
+ $("#modDone").onclick=()=>{$("#modDlg").close();renderSlots();renderOverview()};
+ $("#modDlg").showModal();renderModCur();renderModList()}
+function renderModCur(){const it=B().items[MODSLOT];const box=$("#modCur");box.textContent="";if(!it)return;const cur=it.mods||[];
+ if(!cur.length)box.append(el("small","Модов пока нет. Выберите подходящие справа.","modEmpty"));
+ cur.forEach((cm,idx)=>{const m=ITEMDATA.mods[cm.id]||{};const pre=m.generationType==="Prefix";
+  const card=el("div","","modCard "+(pre?"pre":"suf"));
+  card.append(el("div",m.generationType==="Unique"?"Уникальный":pre?"Префикс":"Суффикс","modTag"));
+  card.append(el("div",modText(m,cm.values),"modLine"));
+  const row=el("div","","modVals");
+  (cm.values||[]).forEach((val,k)=>{const r=(m.rolls||[])[k]||{};const inp=el("input");inp.type="number";inp.value=val;
+   if(r.min!==undefined){inp.min=r.min;inp.max=r.max;row.append(el("small",`${r.min}–${r.max}`,"modRange"))}
+   inp.onchange=()=>{cm.values[k]=+inp.value;it.mods=cur;save();renderModCur();renderSlots()};row.append(inp)});
+  card.append(row);
+  const x=el("button","Убрать мод","modRm");x.onclick=()=>{cur.splice(idx,1);it.mods=cur;save();renderModCur();renderModList();renderSlots()};card.append(x);
+  box.append(card)});
+ const lim=modLimits(cur);const uq=ITEMDATA.items[it.name]&&ITEMDATA.items[it.name].rarity==="unique";$("#modLimit").textContent=uq?`Выбрано модов: ${cur.length}. Для уникала лимита нет.`:`Префиксы ${lim.pre}/3 · суффиксы ${lim.suf}/3`}
+function renderModList(){const it=B().items[MODSLOT];const box=$("#modList");box.textContent="";if(!it)return;
+ const v=ITEMDATA.items[it.name];if(!v){box.append(el("small","Для этого предмета нет данных о модах."));return}
+ const uniq=v.rarity==="unique";
+ const cur=it.mods||[];const lim=modLimits(cur);
+ const used=new Set(cur.map(x=>ITEMDATA.mods[x.id]&&ITEMDATA.mods[x.id].group));
+ const q=$("#modFind").value.trim().toLowerCase();
+ const pool=uniq?Object.entries(ITEMDATA.mods).filter(([,m])=>m.domain==="Item"&&m.generationType==="Unique").map(([id,m])=>({id,m})):eligibleMods(it.name,it.ilvl||80);
+ const rows=pool.filter(({id,m})=>!cur.some(c=>c.id===id)&&(uniq||!used.has(m.group))&&(MODFILT==="all"||m.generationType===MODFILT)&&(!q||modText(m,null).toLowerCase().includes(q)));
+ rows.sort((a,b)=>(b.m.level||0)-(a.m.level||0));
+ rows.slice(0,300).forEach(({id,m})=>{const pre=m.generationType==="Prefix";const full=uniq?false:(pre?lim.pre>=3:lim.suf>=3);
+  const r=el("button","","modOpt"+(full?" full":""));r.disabled=full;
+  r.append(el("span",modText(m,null),"moTxt"),el("small",`${uniq?"Уникальный":pre?"Префикс":"Суффикс"} · ур. ${m.level||0}${full?" · нет места":""}`));
+  r.onclick=()=>{cur.push({id,values:(m.rolls||[]).map(x=>x.max)});it.mods=cur;it.rarity="rare";save();renderModCur();renderModList();renderSlots()};
+  box.append(r)});
+ if(!rows.length)box.append(el("small","Ничего не подходит под фильтр."))}
+$("#modFind").oninput=()=>renderModList();
+document.querySelectorAll(".modFilter button").forEach(b=>b.onclick=()=>{MODFILT=b.dataset.f;document.querySelectorAll(".modFilter button").forEach(x=>x.classList.toggle("on",x===b));renderModList()});
+$("#modBtn").onclick=()=>{$("#pickDlg").close();openModEditor(slot)};
+// Подсказка слота из файла Build Planner: первая строка — предмет, дальше строки модов с номерами ("1. 27% increased Spirit")
+function hintTip(s){const h=curHints()[s];if(!h||!h.text||!TT||!ITEMDATA)return null;
+ const lines=h.text.split("\n").map(x=>x.trim()).filter(Boolean);const want=(lines[0]||h.name||"").trim();
+ const key=ITEMDATA.items[want]?want:(h.name&&ITEMDATA.items[h.name]?h.name:null);if(!key)return null;
+ const explicits=[];let unmatched=0;
+ for(const l0 of lines.slice(1)){const l=l0.replace(/^\d+\.\s*/,"");const m=matchMod(l,ITEMDATA.index);if(m)explicits.push(m);else unmatched++}
+ if(unmatched)return null;
+ const item=ITEMDATA.items[key];
+ return gameTip({kind:"item",name:key,item,mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:item.rarity==="unique"?"unique":"normal",explicits})}
+function itemTip(it){if(it&&!it.text&&it.mods&&it.mods.length&&TT&&ITEMDATA&&ITEMDATA.items[it.name]){return gameTip({kind:"item",name:it.name,item:ITEMDATA.items[it.name],mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:ITEMDATA.items[it.name].rarity==="unique"?"unique":"rare",title:it.title||undefined,explicits:it.mods.map(x=>({id:x.id,values:x.values}))})}
+ if(!it||!it.text||!TT||!ITEMDATA)return null;const p=parseItem(it.text);
+ const item=ITEMDATA.items[p.base]||ITEMDATA.items[p.name];if(!item)return null;
+ const explicits=[];let unmatched=0;
+ for(const l of p.mods){if(/^\{/.test(l))continue;const m=matchMod(l,ITEMDATA.index);if(m)explicits.push(m);else unmatched++}
+ if(unmatched)return null;
+ const rarity=p.rarity.toLowerCase();const named=(rarity==="rare"||rarity==="unique")&&p.name!==p.base;
+ return gameTip({kind:"item",name:ITEMDATA.items[p.base]?p.base:p.name,item,mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:["normal","magic","rare","unique"].includes(rarity)?rarity:undefined,title:named?p.name:undefined,explicits})}
+// ---------- Старт ----------
+(async()=>{
+ treeCanvas=$("#treeCanvas");setupTreeInput();loadTooltips();loadItemData();loadAgentKnowledge();
+ fetch("hub-nodes.json").then(r=>r.json()).then(j=>{HUB=j.nodes;queueDraw()}).catch(()=>{});
+ await loadState();await loadSettings();
+ await loadCached();
+ try{await loadTreeBundle()}catch(e){flash("Дерево не загружено: "+e.message)}
+ renderAll();renderData();
+ applyTheme();applyUiZoom();syncSettingsUI();setView(S.view);setTab(S.tab);
+ refreshData(false).finally(()=>prefetchImages());
+})();</script></body></html>

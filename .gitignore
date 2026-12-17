@@ -1,0 +1,14 @@
+# Игровые ассеты (арт, атласы, арт центра) и кэш извлечения не публикуются: только для личного использования
+frontend/tree-assets/
+tools/tree-build/tables/
+tools/tree-build/.cache/
+tools/tree-build/extract.log
+tools/tree-build/export.log
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+*.log
+# Данные предметов и модов из патча (не публикуются)
+frontend/item-assets/
+frontend/tooltip-assets/
+frontend/gem-assets/

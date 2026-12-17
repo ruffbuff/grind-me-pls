@@ -1,0 +1,12 @@
+/** `@poe2-toolkit/tooltip-core`: the game's tooltips as data. One call gives the text, its colours and its art; no DOM. */
+export type { AnointmentItem, AugmentSocket, GemArt, GemLink, HeaderArt, ItemFrame, ItemTooltipInput, Keyword, Line, PassiveFrame, SectionStyle, Span, SupportBoxArt, Tooltip, TooltipArt, TooltipAugment, TooltipData, TooltipGem, TooltipGemRequirement, TooltipGemScaling, TooltipFlask, TooltipGrantedItemSkill, TooltipModRung, TooltipItemGrantedSkill, TooltipGrantedSkill, TooltipInput, TooltipItem, TooltipItemAugment, TooltipItemMod, TooltipMod, TooltipNode, TooltipPanel, TooltipPanelRow, TooltipRangeNumber, TooltipRarity, TooltipSkill, TooltipSkillLevel, TooltipSkillRange, TooltipSupportPanel, TooltipSupportRequirement, TooltipSupportRow, TooltipTab, TooltipWeaponRequirement, } from './types.js';
+export type { TooltipString } from './strings.js';
+export { buildTooltip, NODE_FRAMES } from './buildTooltip.js';
+export { RARITY_FRAMES } from './itemTooltip.js';
+export { itemProperties } from './itemProperties.js';
+export type { ItemDamage, ItemElement, ItemProperties, ItemPropertiesInput, ItemValue } from './itemProperties.js';
+export type { ItemFlaskProperties } from './flaskProperties.js';
+export { TOOLTIP_COLOURS } from './colours.js';
+export { markupInline, markupLines } from './markup.js';
+export { clientString, hasClientString, TOOLTIP_STRINGS } from './strings.js';
+//# sourceMappingURL=index.d.ts.map

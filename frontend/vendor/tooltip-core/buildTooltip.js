@@ -1,0 +1,77 @@
+/**
+ * Builds a tooltip from what it is given. The layout follows the game: which header a node kind draws, which colour each
+ * part is in. The game's client decides these, not its data, so they are set here and checked against the game.
+ */
+import { classifyNode } from '@poe2-toolkit/tree-core';
+import { augmentTooltip } from './augmentTooltip.js';
+import { TOOLTIP_COLOURS } from './colours.js';
+import { gemTooltip } from './gemTooltip.js';
+import { itemTooltip } from './itemTooltip.js';
+import { markupLines } from './markup.js';
+/**
+ * The header each node kind draws. Normal, notable, keystone and jewel sockets have art of their own; an ascendancy node
+ * draws the notable or normal header (checked in game), everything else the normal one.
+ */
+export const NODE_FRAMES = {
+    normal: 'normal',
+    notable: 'notable',
+    keystone: 'keystone',
+    mastery: 'normal',
+    jewel: 'jewel',
+    attribute: 'normal',
+    classStart: 'normal',
+    ascendancyStart: 'normal',
+    ascendancyNormal: 'normal',
+    ascendancyNotable: 'notable',
+};
+/**
+ * The tooltip for a passive tree node, a gem, an augment, an item or a keyword popup. A linked word in it carries the key of its popup
+ * ({@link Span.keyword}): `buildTooltip({ kind: 'keyword', id })` builds that one the same way.
+ *
+ * @throws when a keyword id is not in `data.keywords`, when a gem's or an augment's tooltip needs a game text
+ * `data.strings` lacks, when an augment's or an item's needs a frame `data.frames` lacks, or when an item names a mod
+ * its `mods` lack or gives one values without the `descriptions` to render them.
+ */
+export function buildTooltip(input, data) {
+    switch (input.kind) {
+        case 'node':
+            return nodeTooltip(input.node, data);
+        case 'gem':
+            return gemTooltip(input, data);
+        case 'augment':
+            return augmentTooltip(input, data);
+        case 'item':
+            return itemTooltip(input, data);
+        default:
+            return keywordTooltip(input.id, data);
+    }
+}
+function nodeTooltip(node, data) {
+    const frame = NODE_FRAMES[classifyNode(node)];
+    const stats = (node.statsMarkup ?? node.stats).flatMap((stat) => markupLines(stat, TOOLTIP_COLOURS.nodeStats, data));
+    const flavour = node.flavourText ? markupLines(node.flavourText, TOOLTIP_COLOURS.nodeFlavour, data, { italic: true }) : [];
+    return {
+        frame,
+        header: data.art.passive.headers[frame],
+        title: markupLines(node.nameMarkup ?? node.name, TOOLTIP_COLOURS.nodeTitle, data).flat(),
+        sections: [stats, flavour].filter((section) => section.length > 0),
+        anointment: (node.recipe ?? []).flatMap((name) => (Object.hasOwn(data.anointments, name) ? [data.anointments[name]] : [])),
+        align: 'left',
+    };
+}
+function keywordTooltip(id, data) {
+    // Own keys only: an id like "constructor" must not find the object's prototype.
+    const keyword = Object.hasOwn(data.keywords, id) ? data.keywords[id] : undefined;
+    if (!keyword) {
+        throw new Error(`no keyword popup "${id}"`);
+    }
+    return {
+        frame: null,
+        header: null,
+        title: [{ text: keyword.term, colour: TOOLTIP_COLOURS.keywordTitle }],
+        sections: [markupLines(keyword.definition, TOOLTIP_COLOURS.keywordText, data)],
+        anointment: [],
+        align: 'center',
+    };
+}
+//# sourceMappingURL=buildTooltip.js.map

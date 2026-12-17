@@ -1,0 +1,22 @@
+/** `@poe2-toolkit/tree-core`: headless geometry engine for the PoE2 passive tree. No DOM, no canvas, source-agnostic (adapters live in subpaths such as `/ggg`). */
+export { nodePosition } from './geometry/orbit.js';
+export { computeCentreLayout } from './geometry/centre.js';
+export { project, projectPoint, screenToWorld, nodeAt } from './geometry/project.js';
+export { allocatedBounds, allocatedBoundsWithCentre, classBounds, hubBounds, nodeBounds } from './geometry/framing.js';
+export { ascendancyDiscOwner, ascendancyOffset } from './geometry/ascendancyDisc.js';
+export { spriteManifest } from './sprites.js';
+export { HUB_RING_ART, ascendancyPortraitArt, classPortraitArt, hubArt } from './hubArt.js';
+export { classCatalog, isPlayableClass } from './classCatalog.js';
+export { buildScene } from './scene/buildScene.js';
+export { chosenAttributeOption, classOverrideNode, overrideTargetIds, shownNode } from './scene/shownNode.js';
+export { searchNodes } from './scene/search.js';
+export { ascendancyNodeOwner, findAscendancy } from './scene/ascendancy.js';
+export { allocationOutcome, allocationPath, ascendancyOutcome, ascendancyStartNode, buildAscendancyGraph, buildTreeGraph, chooseVariant, clearAscendancyAllocation, freshAllocation, isUnlocked, pathToNode, pruneAllocation, reachable, removalSet, toggleAllocation, toggleAllocationInMode, toggleAscendancyAllocation, weaponSetRemovalSet, } from './scene/allocate.js';
+export { WEAPON_SETS, weaponSetCount, weaponSetPointBonus } from './scene/weaponSets.js';
+export { ASCENDANCY_POINT_LIMIT, passivePointBonus, pointUsage } from './scene/points.js';
+export { allocatedVariantOption, alternateClassStarts, chosenVariantOption, effectivePick, effectiveStatLines, effectiveStats, withVariantPicks, } from './scene/variants.js';
+export { placeConnection } from './scene/connections.js';
+export { classifyNode, nodeTargetSize } from './scene/nodeSize.js';
+export { markedName, markedStats, plainText } from './markup.js';
+// Source adapters live in subpaths (e.g. `@poe2-toolkit/tree-core/ggg`) to keep this entry point source-agnostic.
+//# sourceMappingURL=index.js.map

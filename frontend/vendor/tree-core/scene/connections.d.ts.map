@@ -1,0 +1,1 @@
+{"version":3,"file":"connections.d.ts","sourceRoot":"","sources":["../../src/scene/connections.ts"],"names":[],"mappings":"AAAA;;;GAGG;AAGH,OAAO,KAAK,EAAE,gBAAgB,EAAE,KAAK,EAAE,QAAQ,EAAE,MAAM,aAAa,CAAC;AAIrE,wBAAgB,eAAe,CAC7B,IAAI,EAAE,QAAQ,EACd,SAAS,EAAE,MAAM,EACjB,OAAO,EAAE,MAAM,EACf,SAAS,GAAE,KAAK,GAAG,SAAqB,EACxC,MAAM,UAAQ,EACd,QAAQ,SAAI,GACX,gBAAgB,CAelB"}

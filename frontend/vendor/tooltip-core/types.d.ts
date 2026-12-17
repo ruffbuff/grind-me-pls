@@ -1,0 +1,718 @@
+import type { StatDescriptions } from '@poe2-toolkit/ggpk/stat-descriptions';
+import type { NodeKindFlags, TreeNode } from '@poe2-toolkit/tree-core';
+/** What every tooltip is built from: the output of `@poe2-toolkit/tooltip-extractor`. */
+export interface TooltipData {
+    /**
+     * The game's text colours by markup tag (`magic`, `default`, `skillpopuptitle`, ...), as CSS colours. From
+     * `<Props id="MarkupColours">` in `metadata/ui/uisettings.xml`.
+     */
+    colours: Record<string, string>;
+    /** The game's keyword popups (`KeywordPopups`) by `Id`, the key a link in the text names (`[Hit|Hits]` -> `Hit`). */
+    keywords: Record<string, Keyword>;
+    /** UI sprite names of the tooltip art. The extractor decodes each to a PNG named by `iconFile` from `@poe2-toolkit/ggpk`. */
+    art: TooltipArt;
+    /**
+     * The items a notable's anointment takes, by the short name a tree node's `recipe` lists them by (`Ire`). From
+     * `BlightCraftingItems`.
+     */
+    anointments: Record<string, AnointmentItem>;
+    /**
+     * The game's UI texts a tooltip reads (`ClientStrings`), by `Id`: the labels of a gem's rows ("Cast Time"), the templates
+     * of their values ("{0}s"). The ids are {@link TOOLTIP_STRINGS}.
+     */
+    strings: Record<string, string>;
+    /**
+     * The game's inline images by mark: `support_context_spell` -> its UI sprite name, the image a text's
+     * `<<support_context_spell>>` draws. From `<Props id="MarkupImages">` in `metadata/ui/uisettings.xml`.
+     */
+    images: Record<string, string>;
+    /**
+     * The frames an item's tooltip is drawn in, by `ItemFrameType.Id` (`Currency`, `Gem`, `Rare`, ...): its header art, the
+     * line between its sections and its colour.
+     */
+    frames: Record<string, ItemFrame>;
+}
+/** One row of `ItemFrameType`: how the game frames an item's tooltip. */
+export interface ItemFrame {
+    /** The header behind a one-line title (`HeaderSingle`), as UIImages sprite names. */
+    header: HeaderArt;
+    /** The header behind a two-line title (`HeaderDouble`): a rare's name over its base. */
+    headerDouble: HeaderArt;
+    /** Whether the item's title takes two lines (`DoubleLine`): a rare's or a unique's. */
+    doubleLine: boolean;
+    /** The line between two sections (`Separator`), a UIImages sprite name. */
+    separator: string;
+    /** The frame's colour (`Color`), as a CSS colour: the item's name is drawn in it. */
+    colour: string;
+}
+export interface AnointmentItem {
+    /** The item's name: "Diluted Liquid Ire". */
+    name: string;
+    /** Its icon, a DDS path; the extractor decodes it to a PNG named by `iconFile`. */
+    icon: string;
+}
+export interface Keyword {
+    /** The popup's title: "Totems". */
+    term: string;
+    /** The popup's text, with the game's markup kept: it links further keywords. Paragraphs are split by a blank line. */
+    definition: string;
+}
+/** The passive tree headers: one per kind of node that has art of its own. */
+export type PassiveFrame = 'normal' | 'notable' | 'keystone' | 'jewel';
+/** A header drawn as a left cap, a middle strip stretched to the tooltip's width, and a right cap. */
+export interface HeaderArt {
+    left: string;
+    middle: string;
+    right: string;
+}
+export interface TooltipArt {
+    passive: {
+        headers: Record<PassiveFrame, HeaderArt>;
+    };
+    /** A gem tooltip's art, as UIImages sprite names. */
+    gem: GemArt;
+    /** The button in a tooltip's corner: a pin while it can be pinned open, a cross while it is, on a square background. */
+    pin: {
+        pin: string;
+        close: string;
+        background: string;
+    };
+}
+/** The art every gem tooltip is drawn with. No table points to it: the client draws it for every gem. */
+export interface GemArt {
+    /** The title bar behind the gem's name. */
+    title: string;
+    /** The title bar of a lineage support. */
+    titleLineage: string;
+    /** The art behind a gem with no hover image of its own, which is most of them. */
+    background: string;
+    /** The band behind every other stat line. */
+    statLine: string;
+    /** The line between two sections. */
+    separator: string;
+    /** The frame around the gem's icon in the header. */
+    iconFrame: string;
+    /** The open tab of a gem's skills or stat sets: a left corner, a middle strip stretched to its label, a right corner. */
+    tabActive: HeaderArt;
+    /** A closed tab, the same three parts. */
+    tabInactive: HeaderArt;
+    /** The line a row of tabs stands on. */
+    tabDivider: string;
+    /**
+     * The frame round a gem's tooltip (`HoverFrameGem`), drawn in nine slices: its corners as they are, its edges
+     * stretched, its middle open. Absent in tooltip data from before it.
+     */
+    border?: string;
+    /** The art of a support's skill boxes. Absent in tooltip data from before it. */
+    supportBox?: SupportBoxArt;
+}
+/** The art of a support gem's skill boxes ({@link TooltipPanel}). */
+export interface SupportBoxArt {
+    /**
+     * The box of supported skills: its frame, its title bar with the tick, and its body, drawn in nine slices. The game
+     * keeps both boxes in one texture (`SupportableBg`); the extractor cuts it in two, this is its left half.
+     */
+    supportable: string;
+    /** The box of unsupported skills, with the cross: the texture's right half. */
+    unsupportable: string;
+    /** The line to a further skill with another after it, `├` (`SupportableSubSkillIconMid`). */
+    branch: string;
+    /** The line to the last further skill, `└` (`SupportableSubSkillIconBot`). */
+    lastBranch: string;
+}
+/** A run of text in one style. */
+export interface Span {
+    /** The text; a `\n` in it breaks the line, as in a gem's stat the game words over two lines. */
+    text: string;
+    /**
+     * A key of {@link TooltipData.colours}, or a CSS colour the markup spells out itself (`<rgb(255,0,0)>{...}`). A renderer
+     * looks the key up and uses the value as it is when it is not one.
+     */
+    colour: string;
+    /** The word links this keyword popup: underline it and open `buildTooltip({ kind: 'keyword', id })`. */
+    keyword?: string;
+    /** An inline image in place of text (`text` is empty): a UI sprite name, the game's `<<support_context_spell>>`. */
+    image?: string;
+    underline?: true;
+    italic?: true;
+    bold?: true;
+    /**
+     * Drawn at the line's left or right edge, apart from its text, in small type: the advanced item view's "Prefix" label
+     * and a mod's tier ("T1"). A renderer that does not know it draws it in the line.
+     */
+    edge?: 'left' | 'right';
+    /**
+     * The words name a gem's skill (an item's "Grants Skill: Level 5 Skeletal Warrior Minion"): its key in gem-extractor's
+     * data, and its level where the item gives one. The game shows the gem's tooltip on it; a renderer opens it, built
+     * from the gem's data, which only the app has.
+     */
+    gem?: GemLink;
+}
+/** A gem a span names: gem-extractor's key, and the level it is at, none for its whole level range. */
+export interface GemLink {
+    key: string;
+    level?: number;
+}
+/** One line of a tooltip. An empty line is a gap between paragraphs. */
+export type Line = Span[];
+/** How one section of a tooltip is drawn. */
+export interface SectionStyle {
+    align: 'left' | 'center';
+    /** Every other line of the section (the second, the fourth, ...) over this art: a gem's stat line band. */
+    band?: string;
+    /**
+     * What comes between this section and the one above: the tooltip's {@link Tooltip.separator} (or a gap without one)
+     * when unset, a `'gap'`, or `'none'`, as when the section goes on from the one above.
+     */
+    before?: 'gap' | 'none';
+}
+/** A tooltip, ready to draw: what it says, in which colours, and with which art. */
+export interface Tooltip {
+    /** The header's kind (`'notable'`, `'gem'`), so a renderer can size the title by it; `null` when the tooltip has no header art. */
+    frame: PassiveFrame | 'gem' | 'item' | null;
+    /** The header art, `null` without one. */
+    header: HeaderArt | null;
+    title: Line;
+    /** Groups of lines, a gap between two of them (GGG's tree draws no line there). */
+    sections: Line[][];
+    /** The items that anoint a notable onto an amulet, in the recipe's order: the game shows their icons by the title. */
+    anointment: AnointmentItem[];
+    /**
+     * How the sections align: a passive's stats to the left, a keyword popup's text centred. The title is centred, but on
+     * a {@link Tooltip.banner}.
+     */
+    align: 'left' | 'center';
+    /** A header drawn as one image, the title on its left: a gem's title bar. Only a gem's tooltip has one. */
+    banner?: string;
+    /** The line under the title, in the header: a gem's first tag. */
+    subtitle?: Line;
+    /** An image left of the title, in its frame: a gem's icon. */
+    icon?: {
+        image: string;
+        frame: string;
+    };
+    /** Art behind the tooltip, from its top right corner: a gem's hover image. */
+    background?: string;
+    /** The art drawn between two sections, in place of a gap. */
+    separator?: string;
+    /** How each section is drawn, by its index in {@link Tooltip.sections}. Without it, each aligns as `align`. */
+    sectionStyles?: SectionStyle[];
+    /**
+     * Tabs the game shows one at a time: a gem's skills, or the stat sets of its one skill. A renderer draws them after
+     * the first {@link Tooltip.tabsAt} sections, the first tab open.
+     */
+    tabs?: TooltipTab[];
+    /** How many of the sections come before the tabs. */
+    tabsAt?: number;
+    /** The art a row of tabs is drawn with: an open tab's, a closed tab's, and the line they stand on. */
+    tabArt?: {
+        active: HeaderArt;
+        inactive: HeaderArt;
+        divider: string;
+    };
+    /**
+     * Boxes side by side under the tooltip: a support gem's "Supportable Skills" and "Unsupportable Skills", when it was
+     * given the player's skills. Both are drawn, an empty one too, as the game does.
+     */
+    panels?: TooltipPanel[];
+    /** The frame round the whole tooltip, drawn in nine slices: a gem's `GemArt.border`. */
+    border?: string;
+}
+/** A box of rows under a tooltip, with its title: one of a support gem's skill lists. */
+export interface TooltipPanel {
+    title: Line;
+    /** Whether its rows are taken (a tick by the title) or not (a cross). */
+    supported: boolean;
+    rows: TooltipPanelRow[];
+    /**
+     * Its art: the box (frame, title bar with its tick or cross, body) and the lines to a further skill. Absent with
+     * tooltip data from before it: a renderer draws the box its own way.
+     */
+    art?: {
+        box: string;
+        branch: string;
+        lastBranch: string;
+    };
+}
+/** A skill in a {@link TooltipPanel}: its name, its icon, and the further skills listed under it, each ticked. */
+export interface TooltipPanelRow {
+    name: Line;
+    /** A DDS path, as a gem's icon; `null` draws none. */
+    icon: string | null;
+    /** One line per further skill; an empty line for one with no name, as the game shows it. */
+    grantedSkills: Line[];
+}
+/**
+ * The player's skills split by what a support supports: what `supportPanel` from `@poe2-toolkit/gem-extractor` returns,
+ * spelled out here so this package needs no extractor to build with.
+ */
+export interface TooltipSupportPanel {
+    supportable: TooltipSupportRow[];
+    unsupportable: TooltipSupportRow[];
+}
+export interface TooltipSupportRow {
+    name: string;
+    icon: string | null;
+    grantedSkills: (string | null)[];
+}
+/** One tab: its label, what it shows, and the tabs under it (a skill's stat sets). */
+export interface TooltipTab {
+    label: Line;
+    sections: Line[][];
+    sectionStyles: SectionStyle[];
+    tabs?: TooltipTab[];
+}
+/**
+ * What a node's tooltip reads: a whole `TreeNode`, or only these fields, for a node known outside the tree (a planner's
+ * reference to a notable carries its name, stats and kind, not its place on the tree).
+ */
+export type TooltipNode = NodeKindFlags & Pick<TreeNode, 'name' | 'nameMarkup' | 'stats' | 'statsMarkup' | 'flavourText' | 'recipe'>;
+/** What {@link buildTooltip} is given. */
+export type TooltipInput = 
+/** A passive tree node, as `tree-core`'s `shownNode` gives it (the override or pick a build shows). */
+{
+    kind: 'node';
+    node: TooltipNode;
+}
+/**
+ * A gem, its scaling and its requirement curve, as `@poe2-toolkit/gem-extractor` gives them under one key. Without
+ * a `level`, the tooltip shows the gem's level range; with one, the gem at that level.
+ */
+ | {
+    kind: 'gem';
+    gem: TooltipGem;
+    scaling?: TooltipGemScaling;
+    requirement?: TooltipGemRequirement;
+    level?: number;
+    /** For a support gem, the player's skills it does and does not support: the two boxes under its tooltip. */
+    supportPanel?: TooltipSupportPanel;
+    /**
+     * For a support gem, the number the game prints in brackets after each attribute of its "Support Requirements" row,
+     * "+5 Int (10)": the points of that attribute every socketed support takes together, this one included. It is the
+     * character's, not the gem's, so it is printed as given; gem-extractor's `supportBrackets` computes it. An attribute
+     * without one shows no brackets.
+     */
+    supportBrackets?: Partial<TooltipSupportRequirement> | null;
+}
+/**
+ * An augment (a rune, soul core or idol), as `@poe2-toolkit/rune-extractor` gives it under its name. `socketed` shows
+ * it as the game does in an item's socket: without the stack size and the description, and given the item's slots
+ * (`{ slots: ['All Equipment', 'Armour', 'Boots'] }`), with the lines for that item only. `bonded` adds its bonded effects, which the
+ * game shows only on the item it is socketed in: for a planner's list of augments to pick from.
+ */
+ | {
+    kind: 'augment';
+    name: string;
+    augment: TooltipAugment;
+    socketed?: boolean | AugmentSocket;
+    bonded?: boolean;
+}
+/** An item: a base or a unique from `@poe2-toolkit/item-extractor`, its rarity, its mods and their rolls. */
+ | ({
+    kind: 'item';
+} & ItemTooltipInput)
+/** A keyword popup, by the key a {@link Span.keyword} carries. */
+ | {
+    kind: 'keyword';
+    id: string;
+};
+/** An item's rarity: the frame its tooltip is drawn in (`ItemFrameType` `Normal`, `Magic`, `Rare`, `Unique`). */
+export type TooltipRarity = 'normal' | 'magic' | 'rare' | 'unique';
+/**
+ * What an item's tooltip is built from: the `kind: 'item'` input of `buildTooltip`. The item comes from
+ * `@poe2-toolkit/item-extractor` by its key, its mods from `@poe2-toolkit/mod-extractor` by theirs.
+ */
+export interface ItemTooltipInput {
+    /** The item's key in item-extractor's data: a base's type line ("Iron Ring") or a unique's name. */
+    name: string;
+    item: TooltipItem;
+    /** mod-extractor's data: the mods `implicits` and `explicits` name are looked up here. */
+    mods: Readonly<Record<string, TooltipMod>>;
+    /**
+     * mod-extractor's `descriptions`, and rune-extractor's for the socketed augments (`[mods, runes]`): what renders a mod
+     * at the values it rolled, summed with the item's other mods of the
+     * same stat. Needed when a mod is given its values.
+     */
+    descriptions?: StatDescriptions | readonly StatDescriptions[];
+    /** The frame it is drawn in; the item's own (`normal` for a base, `unique`) when unset. */
+    rarity?: TooltipRarity;
+    /**
+     * The item's own name: a rare's or a unique's ("Doom Visage"), shown over its base; a magic item's full name. A magic
+     * item without one is named from its affixes, as the game names it ("Hale Iron Ring of the Fox"). For a unique whose
+     * base is known, give the base as `name` and `item` and the unique's name here; without one, give the unique's entry.
+     */
+    title?: string;
+    /** The flavour text; the item's own (`item.flavourText`) when unset: a unique's, for a unique given by its base. */
+    flavourText?: readonly string[] | null;
+    /** The quality in percent: its line, and the defences or physical damage it raises. */
+    quality?: number;
+    corrupted?: boolean;
+    /**
+     * The skills the item grants, one "Grants Skill" line each, in place of its base's (`item.grantedSkills`). Without it,
+     * the base's skills of its implicits show (Raise Shield), and its one inherent skill over its level range; a base that
+     * lists several inherent ones (Lament Amulet) grants one of them and shows none of those. Give it for an item's own level of a skill ("Level 5 Skeletal Warrior Minion"), which no table holds,
+     * for one of a base's several, and for a unique's skills, which may differ from its base's.
+     */
+    grantedSkills?: readonly TooltipItemGrantedSkill[];
+    /**
+     * The game's advanced view, shown while Alt is held: the class line with the item level ("Wand: Item Level 78"), each
+     * mod on its own as `value(min-max)` ("50(45-54)% increased Spell Damage"), the prefixes, then the suffixes, each group
+     * labelled at the left edge, each mod's tier at the right ("T1", counted as the game counts it: needs the item's
+     * `tags`, and mod-extractor's `ladders` in `modLadders` or its whole data in `mods`).
+     */
+    advanced?: boolean;
+    /**
+     * mod-extractor's `ladders` (`mod-ladders.json`): the rungs the advanced view counts a tier over, for a page that does
+     * not load every mod. Without it, the mods of `mods` that have what a tier reads.
+     */
+    modLadders?: Readonly<Record<string, TooltipModRung>>;
+    /** The item level, a value of the item: the advanced view's class line. */
+    itemLevel?: number;
+    /** The charges a flask or a charm holds now, a value of the item: "Currently has 93 Charges". */
+    charges?: number;
+    /** The character's level and attributes: a requirement above them is drawn in the game's red. */
+    character?: {
+        level: number;
+        str: number;
+        dex: number;
+        int: number;
+    };
+    /** The implicit mods; the base's own (`item.implicits`), at their whole range, when unset. */
+    implicits?: readonly TooltipItemMod[];
+    explicits?: readonly TooltipItemMod[];
+    /**
+     * The augments socketed in it: their lines for the item's slots, under the requirements, and their stats (rune-extractor's
+     * `effectStats`) applied to its properties, as the game applies them.
+     */
+    augments?: readonly TooltipItemAugment[];
+    /**
+     * The item's slots as the augments' lines name them (`AugmentSocket.slots`): only their lines show, summed, and apply
+     * to the properties. Without it, nothing says which lines the item takes: each line shows with its slot, and only a
+     * line that names no slot applies.
+     */
+    augmentSlots?: readonly string[];
+}
+/** A mod on an item: its key in {@link ItemTooltipInput.mods}, alone (its whole range shows) or with its rolled values. */
+export type TooltipItemMod = string | {
+    id: string;
+    values?: readonly number[];
+};
+/** An augment in an item's socket; `bonded` adds its bonded lines, as the game shows them for a character who has them. */
+export interface TooltipItemAugment {
+    augment: TooltipAugment;
+    bonded?: boolean;
+}
+/**
+ * What an item's tooltip reads of `Item` from `@poe2-toolkit/item-extractor`: a whole `Item` fits. The fields are
+ * spelled out here so this package needs no extractor to build with.
+ */
+export interface TooltipItem {
+    rarity: 'normal' | 'unique';
+    /** The item class as the tooltip's first line names it; absent or `null` shows none. */
+    classLabel?: string | null;
+    classLabelMarkup?: string;
+    req: {
+        str: number;
+        dex: number;
+        int: number;
+    };
+    armour: {
+        armour: number;
+        evasion: number;
+        energyShield: number;
+        ward: number;
+        block: number;
+    } | null;
+    /** In GGPK units: crit chance x 100, attack and reload time in milliseconds. */
+    weapon: {
+        damageMin: number;
+        damageMax: number;
+        critical: number;
+        attackTime: number;
+        reloadTime: number;
+    } | null;
+    spirit: number;
+    dropLevel: number;
+    flavourText: string[] | null;
+    implicits?: string[];
+    /** Its tags (item-extractor's): what the advanced view's tier reads. */
+    tags?: string[];
+    /** A flask's or a charm's values, item-extractor's `flask`: its recovery, duration, charges and a charm's effect. */
+    flask?: TooltipFlask | null;
+    /** The skills the base grants, item-extractor's `grantedSkills`: its "Grants Skill" line. */
+    grantedSkills?: TooltipGrantedItemSkill[];
+}
+/** A flask's or a charm's values: item-extractor's `ItemFlask`. */
+export interface TooltipFlask {
+    kind: 'life' | 'mana' | 'charm';
+    recovery: number;
+    /** In tenths of a second. */
+    duration: number;
+    chargesUsed: number;
+    chargesMax: number;
+    buff: {
+        linesMarkup?: string[];
+        lines: string[];
+    } | null;
+}
+/**
+ * A skill an item grants. `gem` names one of its base's skills (gem-extractor's key), whose name, icon and levels it
+ * takes; without it, or for a skill the base has not, `name` is shown, without an icon.
+ */
+export interface TooltipItemGrantedSkill {
+    gem?: string;
+    name?: string;
+    /** The item's level of the skill; the skill's level range without it, or no level for a skill known by `name` alone. */
+    level?: number;
+    /** The highest level the item allows, where the game shows one: "Level 12 Chaos Bolt (Max Level 17)". */
+    maxLevel?: number;
+}
+/** A rung of a tier ladder: mod-extractor's `ModLadders` entry, or its `Mod`. */
+export interface TooltipModRung {
+    domain: string;
+    generationType: string;
+    group: string | null;
+    level: number;
+    tier: number | null;
+    spawnWeights: readonly {
+        tag: string;
+        weight: number;
+    }[];
+}
+/** A skill a base grants: item-extractor's `ItemGrantedSkill`. */
+export interface TooltipGrantedItemSkill {
+    gem: string;
+    name: string;
+    icon: string | null;
+    maxLevel: number;
+    /** `implicit` for a skill of the base's implicit display mod (Raise Shield), named without a level; `inherent` when unset. */
+    source?: 'inherent' | 'implicit';
+    offHandOnly?: boolean;
+}
+/**
+ * What an item's tooltip reads of `Mod` from `@poe2-toolkit/mod-extractor`: a whole `Mod` fits. The fields are spelled
+ * out here so this package needs no extractor to build with.
+ */
+export interface TooltipMod {
+    /** The affix's name ("Hale", "of the Fox"), which names a magic item. */
+    name: string | null;
+    /** `Prefix` and `Suffix` name a magic item. */
+    generationType: string;
+    /** Its level: a prefix or a suffix raises the item's level requirement to four fifths of it. */
+    level: number;
+    stats: string[];
+    statsMarkup?: string[];
+    /** One value per roll is what a rolled mod is given, on the scale of `min` and `max`. */
+    rolls: {
+        stat: string;
+        min: number;
+        max: number;
+    }[];
+    /** What the advanced view's tier reads: without them a mod shows no tier. */
+    domain?: string;
+    group?: string | null;
+    tier?: number | null;
+    spawnWeights?: {
+        tag: string;
+        weight: number;
+    }[];
+}
+/** The socket an augment is shown in: the slots of the item it is in. */
+export interface AugmentSocket {
+    /**
+     * The slots the item is, as the game's lines name them: `effectsMarkup` and `bondedMarkup` without their links, the
+     * keys of rune-extractor's `slotClasses` ("Helmets", not `effects`' "Helmet"). List the general ones too: boots are
+     * `['All Equipment', 'Armour', 'Boots']`. Only their lines show, as the game shows only the lines for the item an
+     * augment is socketed in. A line with no slot always shows.
+     */
+    slots: readonly string[];
+}
+/**
+ * What an augment's tooltip reads of `Rune` from `@poe2-toolkit/rune-extractor`: a whole `Rune` fits. The fields are
+ * spelled out here so this package needs no extractor to build with.
+ */
+export interface TooltipAugment {
+    /** The character level to socket it, `null` for none. */
+    levelRequirement: number | null;
+    /** `"<slot>: <stat>"`, one per line. */
+    effects: string[];
+    /** The lines as the game writes them: its slot names ("Helmets"), keyword links kept. Drawn in place of `effects`. */
+    effectsMarkup?: string[];
+    /** The bonded effects, `"<slot>: <stat>"`, one per line. */
+    bonded: string[];
+    /** As `effectsMarkup`, for `bonded`. */
+    bondedMarkup?: string[];
+    /** The stats behind `effects`, one entry per slot, keyed as the lines name it: what an item applies of it. */
+    effectStats?: {
+        slot: string;
+        stats: {
+            stat: string;
+            value: number;
+        }[];
+    }[];
+    /** The same behind `bonded`. */
+    bondedStats?: {
+        slot: string;
+        stats: {
+            stat: string;
+            value: number;
+        }[];
+    }[];
+    /** "Rune", "Soul Core", "Idol", ... */
+    type: string | null;
+    typeMarkup?: string;
+    /** What follows "Limited to: ", or `null` for no limit. */
+    limit: {
+        label: string;
+        labelMarkup?: string;
+    } | null;
+    /** The stack size, `null` for an augment that is no currency item. */
+    stackSize: number | null;
+    /** Its own description, `null` without one. */
+    description: string | null;
+    descriptionMarkup?: string;
+    flavourText: string | null;
+    socketBound: boolean;
+}
+/** A text the player reads, and the same with the game's keyword links when it carries one. */
+interface Marked {
+    text: string;
+    markup?: string;
+}
+/**
+ * What a gem's tooltip reads of `Gem` from `@poe2-toolkit/gem-extractor`: a whole `Gem` fits. The fields are spelled out
+ * here so this package needs no extractor to build with.
+ */
+export interface TooltipGem {
+    name: string;
+    kind: 'active' | 'support' | 'spirit';
+    tags: string[];
+    tagsMarkup?: string[];
+    description: string | null;
+    descriptionMarkup?: string;
+    /** The gem's own art behind its tooltip, a UIImages sprite name; `null` draws {@link GemArt.background}. */
+    hoverImage: string | null;
+    /** The skill icon, a DDS path, drawn left of the title; `null` draws `itemArt`. */
+    icon: string | null;
+    /** The gem as an item, a DDS path. */
+    itemArt: string | null;
+    lineage: boolean;
+    families: {
+        name: string;
+    }[];
+    weaponRequirement: TooltipWeaponRequirement | null;
+    tier: number | null;
+    flavourText: string | null;
+    /**
+     * The gem's own level requirement, gem-extractor's `req.level`: a support's "Requires: Level 65". A skill gem's
+     * row reads its level curve instead. Absent shows a support none.
+     */
+    req?: {
+        level: number;
+    };
+    /** The support's "Support Requirements" row; null or absent shows none (gem data from before gem-extractor 2.9). */
+    supportRequirement?: TooltipSupportRequirement | null;
+}
+/** The attribute points a support takes: gem-extractor's `SupportRequirement`. */
+export interface TooltipSupportRequirement {
+    str: number;
+    dex: number;
+    int: number;
+}
+export interface TooltipWeaponRequirement {
+    text: string;
+    textMarkup?: string;
+}
+/** A tooltip number at a span's two ends, as gem-extractor's `GemRangeNumber`. */
+export interface TooltipRangeNumber {
+    from: number | null;
+    to: number | null;
+}
+/** What a gem's tooltip reads of one level of a skill: gem-extractor's `GemLevelScaling`. */
+export interface TooltipSkillLevel {
+    level: number;
+    costs: {
+        text: string;
+    }[];
+    castTime: number | null;
+    cooldown: number | null;
+    storedUses: number | null;
+    reservation: number | null;
+    costMultiplier: number | null;
+    reservationMultiplier: number | null;
+    attackSpeed: number | null;
+    attackTime: number | null;
+    attackDamage: number | null;
+    spellCritChance: number;
+    attackCritChance: number;
+    stats: Marked[];
+    additionalStatSets?: {
+        label: string;
+        stats: Marked[];
+        attackDamage: number | null;
+    }[];
+    qualityRange: string[];
+    qualityRangeMarkup?: string[];
+}
+/** The same over the gem's level range: gem-extractor's `GemStatRange`. */
+export interface TooltipSkillRange {
+    from: number;
+    to: number;
+    stats: string[];
+    statsMarkup?: string[];
+    additionalStatSets?: {
+        label: string;
+        stats: string[];
+        statsMarkup?: string[];
+        attackDamage: TooltipRangeNumber;
+    }[];
+    costs: {
+        text: string;
+    }[];
+    cooldown: TooltipRangeNumber;
+    storedUses: TooltipRangeNumber;
+    reservation: TooltipRangeNumber;
+    attackSpeed: TooltipRangeNumber;
+    attackTime: TooltipRangeNumber;
+    attackDamage: TooltipRangeNumber;
+    spellCritChance: TooltipRangeNumber;
+    attackCritChance: TooltipRangeNumber;
+}
+/** A skill's tooltip numbers: gem-extractor's `SkillScaling`. */
+export interface TooltipSkill {
+    /** The skill's first stat set label: its tab's, or its first set's beside further sets. */
+    label?: string;
+    labelMarkup?: string;
+    levels: TooltipSkillLevel[];
+    range?: TooltipSkillRange;
+    /** The range from the gem's tier, shown in place of `range` where the skill has one. */
+    tierRange?: TooltipSkillRange;
+    qualityRange: string[];
+    qualityRangeMarkup?: string[];
+}
+/** A further skill a gem grants: gem-extractor's `GrantedSkill`. */
+export interface TooltipGrantedSkill extends TooltipSkill {
+    name: string | null;
+    /** `name` as the game writes it, with its inline image marks: "Accelerated Growth (<<support_context_spell>>)". */
+    nameMarkup?: string;
+    description: string | null;
+    descriptionMarkup?: string;
+    support: boolean;
+    weaponRequirement: TooltipWeaponRequirement | null;
+}
+/** A gem's skills: gem-extractor's `GemScaling`. */
+export interface TooltipGemScaling extends TooltipSkill {
+    grantedSkills: TooltipGrantedSkill[];
+    displayOrder: number[];
+}
+/** A gem's requirement by level: gem-extractor's `GemRequirement`. */
+export interface TooltipGemRequirement {
+    levels: Record<number, {
+        requiredLevel: number;
+        str: number;
+        dex: number;
+        int: number;
+    }>;
+}
+export {};
+//# sourceMappingURL=types.d.ts.map

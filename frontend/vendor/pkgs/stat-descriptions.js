@@ -1,0 +1,580 @@
+/**
+ * Renders GGG's numeric `(stat_id, value)` pairs into text using `stat_descriptions.csd` (plain UTF-16 text despite
+ * the extension), shared by passive nodes, item mods and gem stats.
+ *
+ * File format, one block per description:
+ * ```
+ *   description
+ *   \t<N> <stat_id_1> ... <stat_id_N>
+ *   \t<lineCount>
+ *   \t\t<cond_1> ... <cond_N> "text with {0} {1}" [handler index]...
+ *   \tlang "French"          <- other languages follow; English is read here
+ * ```
+ * Every stat id is indexed to the block that renders it; rendering picks the line whose conditions all accept the values.
+ */
+function parseCondition(token) {
+    if (token === '#') {
+        return { min: -Infinity, max: Infinity };
+    }
+    if (token.startsWith('!')) {
+        return { min: -Infinity, max: Infinity, except: Number(token.slice(1)) };
+    }
+    if (token.includes('|')) {
+        const [lo, hi] = token.split('|');
+        return {
+            min: lo === '#' ? -Infinity : Number(lo),
+            max: hi === '#' ? Infinity : Number(hi),
+        };
+    }
+    const exact = Number(token);
+    return { min: exact, max: exact };
+}
+const LINE_FLAG = /^[a-z_]+$/;
+function parseDescriptionLine(line) {
+    const trimmed = line.trim();
+    const firstQuote = trimmed.indexOf('"');
+    const lastQuote = trimmed.lastIndexOf('"');
+    const tokens = trimmed.slice(0, firstQuote).trim().split(/\s+/).filter(Boolean);
+    const flags = tokens.filter((token) => LINE_FLAG.test(token));
+    const conditions = tokens.filter((token) => !LINE_FLAG.test(token)).map(parseCondition);
+    const text = trimmed.slice(firstQuote + 1, lastQuote);
+    const handlers = trimmed.slice(lastQuote + 1).trim().split(/\s+/).filter(Boolean);
+    return {
+        source: trimmed,
+        conditions,
+        text,
+        handlers,
+        gemQuality: flags.includes('gem_quality'),
+        tableOnly: flags.includes('table_only'),
+    };
+}
+/**
+ * Per-stat lookup from the decoded text of a `stat_descriptions.csd`. Only the first (English) language block is kept.
+ * A stat described by several blocks keeps the last, as PoB resolves it: `skill_stat_descriptions.csd` ends with
+ * skill-table blocks that supersede some tooltip blocks (e.g. `projectile_speed_+%`), so gem tooltips read through
+ * each skill's own statset file, which describes those stats again.
+ */
+export function buildStatIndex(csd) {
+    // Drop a leading UTF-16 byte-order mark if the decoder left one in.
+    const text = csd.charCodeAt(0) === 0xfeff ? csd.slice(1) : csd;
+    const lines = text.split(/\r\n|\n/);
+    const byStat = new Map();
+    let order = 0;
+    let i = 0;
+    while (i < lines.length) {
+        const marker = lines[i].trim();
+        // `no_description <stat>` hides a stat: an empty block that supersedes any earlier one.
+        const hidden = marker.match(/^no_description\s+(\S+)$/)?.[1];
+        if (hidden) {
+            byStat.set(hidden, { statIds: [hidden], variants: [], order });
+            order += 1;
+            i += 1;
+            continue;
+        }
+        if (marker !== 'description') {
+            i += 1;
+            continue;
+        }
+        i += 1;
+        if (i >= lines.length) {
+            throw new Error(`malformed stat_descriptions.csd: "description" at line ${i - 1} has no header line`);
+        }
+        const header = lines[i].trim().split(/\s+/);
+        const statCount = Number(header[0]);
+        if (!Number.isInteger(statCount) || statCount < 0 || header.length < 1 + statCount) {
+            throw new Error(`malformed stat_descriptions.csd: bad stat-count header "${lines[i]}" at line ${i}`);
+        }
+        const statIds = header.slice(1, 1 + statCount);
+        i += 1;
+        if (i >= lines.length) {
+            throw new Error(`malformed stat_descriptions.csd: header at line ${i - 1} has no line-count line`);
+        }
+        const lineCount = Number(lines[i].trim());
+        if (!Number.isInteger(lineCount) || lineCount < 0) {
+            throw new Error(`malformed stat_descriptions.csd: bad line count "${lines[i]}" at line ${i}`);
+        }
+        i += 1;
+        const variants = [];
+        for (let k = 0; k < lineCount && i < lines.length; k += 1, i += 1) {
+            variants.push(parseDescriptionLine(lines[i]));
+        }
+        for (const id of statIds) {
+            byStat.set(id, { statIds, variants, order });
+        }
+        order += 1;
+    }
+    return { byStat };
+}
+function roundTo(value, decimals = 0) {
+    const factor = 10 ** decimals;
+    return Math.floor(value * factor + 0.5) / factor;
+}
+function floorTo(value, decimals) {
+    const factor = 10 ** decimals;
+    return Math.floor(value * factor + 0.0001) / factor;
+}
+const divideBy = (divisor) => ({ apply: (v) => v / divisor, format: 'g' });
+const divideRounded = (divisor, decimals) => ({
+    apply: (v) => roundTo(v / divisor, decimals),
+    format: 'g',
+});
+const divideToInteger = (divisor) => ({ apply: (v) => roundTo(v / divisor) });
+/**
+ * GGG's numeric value handlers by name. `_Ndp` rounds to N decimals, otherwise a division keeps its full fraction.
+ * A handler that doesn't set `format` keeps the current one. Non-numeric and unknown handlers leave the value untouched.
+ */
+const VALUE_HANDLERS = {
+    negate: { apply: (v) => -v },
+    negate_and_double: { apply: (v) => -2 * v },
+    invert_chance: { apply: (v) => 100 - v },
+    double: { apply: (v) => v * 2 },
+    times_one_point_five: { apply: (v) => v * 1.5 },
+    multiply_by_four: { apply: (v) => v * 4 },
+    multiply_by_four_and_negate: { apply: (v) => -v * 4 },
+    multiply_by_ten: { apply: (v) => v * 10 },
+    times_twenty: { apply: (v) => v * 20 },
+    multiply_by_one_hundred: { apply: (v) => v * 100 },
+    plus_two_hundred: { apply: (v) => v + 200 },
+    add_one: { apply: (v) => v + 1 },
+    subtract_one: { apply: (v) => v - 1 },
+    '30%_of_value': { apply: (v) => v * 0.3 },
+    '60%_of_value': { apply: (v) => v * 0.6 },
+    multiplicative_damage_modifier: { apply: (v) => 100 + v },
+    multiplicative_permyriad_damage_modifier: { apply: (v) => 100 + v / 100, format: 'g' },
+    one_hundred_divide_by_value: { apply: (v) => roundTo(100 / v, 2), format: 'g' },
+    divide_by_two_0dp: divideToInteger(2),
+    divide_by_three: divideBy(3),
+    divide_by_four: divideBy(4),
+    divide_by_five: divideBy(5),
+    divide_by_six: divideBy(6),
+    divide_by_ten_0dp: divideToInteger(10),
+    divide_by_ten_1dp: divideRounded(10, 1),
+    divide_by_ten_1dp_if_required: divideRounded(10, 1),
+    divide_by_twelve: divideBy(12),
+    divide_by_fifteen_0dp: divideToInteger(15),
+    divide_by_twenty: divideBy(20),
+    divide_by_twenty_then_double_0dp: { apply: (v) => roundTo(v / 20) * 2 },
+    divide_by_fifty: divideBy(50),
+    divide_by_one_hundred: divideBy(100),
+    divide_by_one_hundred_0dp: divideRounded(100, 0),
+    divide_by_one_hundred_1dp: divideRounded(100, 1),
+    divide_by_one_hundred_2dp: divideRounded(100, 2),
+    divide_by_one_hundred_2dp_if_required: divideRounded(100, 2),
+    divide_by_one_hundred_and_negate: { apply: (v) => -v / 100, format: 'g' },
+    divide_by_one_thousand: divideBy(1000),
+    divide_by_ten_thousand_1dp: divideRounded(10000, 1),
+    // Stored per minute, described per second. The undecorated variant rounds down.
+    per_minute_to_per_second: { apply: (v) => floorTo(v / 60, 1), format: 'g' },
+    per_minute_to_per_second_0dp: divideToInteger(60),
+    per_minute_to_per_second_1dp: divideRounded(60, 1),
+    per_minute_to_per_second_2dp: divideRounded(60, 2),
+    per_minute_to_per_second_2dp_if_required: divideRounded(60, 2),
+    milliseconds_to_seconds: divideBy(1000),
+    milliseconds_to_seconds_halved: divideBy(2000),
+    milliseconds_to_seconds_0dp: divideToInteger(1000),
+    milliseconds_to_seconds_1dp: divideRounded(1000, 1),
+    milliseconds_to_seconds_2dp: divideRounded(1000, 2),
+    milliseconds_to_seconds_2dp_if_required: divideRounded(1000, 2),
+    deciseconds_to_seconds: { apply: (v) => v / 10, format: '.2f' },
+    // A turn rate as the seconds one full turn takes, 360 / degrees per second (PyPoE's TQNumberFormat: multiplier 360,
+    // exponent -1): Blade Vortex's 540 is "orbit you every 0.67 seconds". Neither Path of Building nor poe2db converts it.
+    degrees_per_second_to_degrees_2dp_if_required: { apply: (v) => (v ? roundTo(360 / v, 2) : 0), format: 'g' },
+};
+/** Runs a line's handlers in order. They come as `name argument` pairs, except the bare marker `canonical_line`. */
+function applyHandlers(values, handlers) {
+    const out = values.map((value) => ({ value, format: 'd' }));
+    let h = 0;
+    while (h < handlers.length) {
+        const name = handlers[h];
+        if (name === 'canonical_line') {
+            h += 1;
+            continue;
+        }
+        const handler = VALUE_HANDLERS[name];
+        const index = Number(handlers[h + 1]) - 1;
+        h += 2;
+        if (!handler || !(index >= 0 && index < out.length)) {
+            continue;
+        }
+        const current = out[index];
+        out[index] = { value: handler.apply(current.value), format: handler.format ?? current.format };
+    }
+    return out;
+}
+function formatValue({ value, format }) {
+    if (format === '.2f') {
+        return value.toFixed(2);
+    }
+    return String(format === 'g' ? Number(value.toPrecision(6)) : Math.round(value));
+}
+/**
+ * Variant whose per-stat conditions all accept the values, or `null`: a value with no line is not displayed (`1|#`
+ * and `#|-1` leave 0 out on purpose). `gem_quality` lines count only for a gem's quality bonus, `table_only` never (PoB drops them).
+ */
+function selectVariant(variants, rawValues, options, otherEnd) {
+    const accepts = (variant, values) => !variant.tableOnly &&
+        (!variant.gemQuality || options.quality === true) &&
+        variant.conditions.every((cond, i) => {
+            const value = values[i] ?? 0;
+            return value >= cond.min && value <= cond.max && value !== cond.except;
+        });
+    const own = variants.find((variant) => accepts(variant, rawValues)) ?? null;
+    if (!otherEnd) {
+        return own;
+    }
+    // A line with text that shows the other end of the range too, so both ends merge into one line.
+    const shared = variants.find((variant) => variant.text !== '' && accepts(variant, rawValues) && accepts(variant, otherEnd));
+    if (shared) {
+        return shared;
+    }
+    // A line the file keeps for one value alone ("Has 1 Charm Slot" beside "2|#"): the other end's general line words the
+    // range. Where every value has a line of its own (a lure's name, a ring's size), no line words a range: each end its own.
+    const forOne = (variant) => variant.conditions.length > 0 && variant.conditions.every((cond) => cond.min === cond.max);
+    const others = own !== null && forOne(own)
+        ? variants.find((variant) => variant.text !== '' && !forOne(variant) && accepts(variant, otherEnd))
+        : undefined;
+    return others ?? own;
+}
+/** Fills `{0}`, `{0:+d}`, `{0:d}` and the bare `{}` (implicit next index). */
+function fillTemplate(text, values) {
+    let implicitIndex = 0;
+    return text.replace(/\{(\d*)(?::([^}]+))?\}/g, (_, index, format) => {
+        const value = values[index === '' ? implicitIndex++ : Number(index)];
+        if (value == null) {
+            return '';
+        }
+        const printed = formatValue(value);
+        return format === '+d' && !printed.startsWith('-') ? `+${printed}` : printed;
+    });
+}
+function stripBbcode(text) {
+    return text.replace(/\[([^\]]+)\]/g, (_, inner) => {
+        const pipe = inner.lastIndexOf('|');
+        return pipe === -1 ? inner : inner.slice(pipe + 1);
+    });
+}
+function keepOrStrip(text, markup) {
+    return markup ? text : stripBbcode(text);
+}
+export function csdInclude(csd) {
+    return csd.match(/^\uFEFF?\s*include "([^"]+)"/m)?.[1] ?? null;
+}
+function findRecord(index, statId) {
+    // Some stats are keyed with a "base_" prefix in the description file (curse_duration_+% -> base_curse_duration_+%).
+    return index.byStat.get(statId) ?? index.byStat.get(`base_${statId}`);
+}
+/**
+ * The stats the block describing `statId` renders together, as {@link renderBlock} finds it (the most specific index of a
+ * chain first), in the block's order and as the file names them (a stat may carry a `base_` prefix there). Empty when
+ * no index describes it. Lets a caller render one stat with the others its line needs: a gem's quality bonus with the
+ * skill's own values ("Gains a Stage every 0.73 seconds, up to a maximum of 1 Stages").
+ */
+export function blockStats(index, statId) {
+    const chain = Array.isArray(index) ? index : [index];
+    for (const scope of chain) {
+        const record = findRecord(scope, statId);
+        if (record) {
+            return [...record.statIds];
+        }
+    }
+    return [];
+}
+/**
+ * The blocks that render `statIds`, each resolved as {@link renderBlock} resolves it, as plain data to store or send:
+ * {@link statIndexOf} makes an index of them again, and rendering through that index gives the same lines as through
+ * `index`. A stat no index describes is left out. A chain comes out as one index: a stat keeps the block it resolves
+ * to, and `descriptionOrder` still puts an included file's lines first.
+ */
+export function pickStatDescriptions(index, statIds) {
+    const chain = Array.isArray(index) ? index : [index];
+    // The block a stat resolves to, as renderBlock resolves it: the first scope that describes it, by the id or "base_" id.
+    const resolve = (statId) => {
+        for (const [depth, scope] of chain.entries()) {
+            const record = scope.byStat.get(statId) ?? scope.byStat.get(`base_${statId}`);
+            if (record) {
+                // By depth and order: the index holds a copy of a block under each stat it renders, so identity does not tell them apart.
+                return { record, depth, at: `${depth}:${record.order}` };
+            }
+        }
+        return null;
+    };
+    const picked = new Map();
+    const blockOf = new Map();
+    const add = (statId, resolved) => {
+        picked.set(resolved.at, resolved);
+        blockOf.set(statId, resolved.at);
+    };
+    for (const statId of statIds) {
+        const resolved = resolve(statId);
+        if (!resolved) {
+            continue;
+        }
+        add(statId, resolved);
+        // The block's other stats, under the ids a caller passes, where the whole chain leads them to this block too: the
+        // block renders their values with the one asked for.
+        for (const member of resolved.record.statIds) {
+            for (const id of new Set([member, member.replace(/^base_/, '')])) {
+                const own = blockOf.has(id) ? null : resolve(id);
+                if (own?.at === resolved.at) {
+                    add(id, own);
+                }
+            }
+        }
+    }
+    const ordered = [...picked.entries()].sort(([, a], [, b]) => a.depth - b.depth || a.record.order - b.record.order);
+    const indexAt = new Map(ordered.map(([at], blockIndex) => [at, blockIndex]));
+    const stats = {};
+    for (const [statId, at] of blockOf) {
+        stats[statId] = indexAt.get(at);
+    }
+    return {
+        blocks: ordered.map(([, { record, depth }]) => ({
+            stats: [...record.statIds],
+            lines: record.variants.map((variant) => variant.source),
+            // The order alone within a file; a file further down the chain (an included one) before every block of the one
+            // before it, as renderBlock's descriptionOrder lists them.
+            order: record.order - depth * CHAIN_STRIDE,
+        })),
+        stats,
+    };
+}
+/** Wider than any description file's count of blocks: the blocks of an included file of a chain come before it. */
+const CHAIN_STRIDE = 1_000_000;
+/** One index per set: parsing every line again on each call would cost a tooltip that is built on every change. */
+const indexes = new WeakMap();
+/**
+ * An index of the blocks {@link pickStatDescriptions} picked, for {@link renderBlock} and {@link renderRange}. Given
+ * several sets picked from the same file (a mod extractor's and a rune extractor's), one index of them all: a stat
+ * renders through the first set that has it, and the lines keep the file's order across the sets. The index of a set is
+ * kept for the next call with the same set; treat it as read-only.
+ *
+ * @throws when `descriptions.stats` points at a block that is not there.
+ */
+export function statIndexOf(descriptions) {
+    if (!Array.isArray(descriptions)) {
+        return indexOfSet(descriptions);
+    }
+    const byStat = new Map();
+    for (const set of descriptions) {
+        for (const [statId, record] of indexOfSet(set).byStat) {
+            if (!byStat.has(statId)) {
+                byStat.set(statId, record);
+            }
+        }
+    }
+    return { byStat };
+}
+function indexOfSet(descriptions) {
+    const known = indexes.get(descriptions);
+    if (known) {
+        return known;
+    }
+    const records = descriptions.blocks.map((block) => ({ statIds: [...block.stats], variants: block.lines.map(parseDescriptionLine), order: block.order }));
+    const byStat = new Map();
+    for (const [statId, blockIndex] of Object.entries(descriptions.stats)) {
+        const record = records[blockIndex];
+        if (!record) {
+            throw new Error(`stat descriptions: "${statId}" points at block ${blockIndex}, which is not there`);
+        }
+        byStat.set(statId, record);
+    }
+    const index = { byStat };
+    indexes.set(descriptions, index);
+    return index;
+}
+/**
+ * Renders a full stat block. A block may render several stats together (e.g. min/max added damage): its placeholders
+ * come from whichever of them it provides (others 0) and all are marked consumed. No line when all values are zero or
+ * no variant accepts them.
+ *
+ * Given a chain of indexes (a file followed by its includes, see {@link csdInclude}), each stat resolves in the first
+ * index describing it, as in PoB. With `descriptionOrder`, lines from included files come first.
+ *
+ * @param index - A {@link StatIndex} from {@link buildStatIndex}, or a chain of them, most specific first.
+ * @param statIds - Stat ids to render.
+ * @param vals - Raw stat values, parallel to `statIds`.
+ * @param options - See {@link RenderOptions}.
+ */
+export function renderBlock(index, statIds, vals, options = {}) {
+    const chain = Array.isArray(index) ? index : [index];
+    const valueByStat = new Map(statIds.map((id, i) => [id, vals[i]]));
+    const selectByStat = new Map(statIds.map((id, i) => [id, (options.selectBy ?? vals)[i]]));
+    const selectWith = options.selectWith;
+    const otherEndByStat = selectWith ? new Map(statIds.map((id, i) => [id, selectWith[i]])) : null;
+    const consumed = new Set();
+    const rendered = [];
+    const unresolved = [];
+    for (const statId of statIds) {
+        if (consumed.has(statId)) {
+            continue;
+        }
+        const depth = chain.findIndex((scope) => findRecord(scope, statId));
+        const record = depth >= 0 ? findRecord(chain[depth], statId) : undefined;
+        if (!record) {
+            unresolved.push(statId);
+            continue;
+        }
+        const supplied = record.statIds.flatMap((id) => {
+            const stripped = id.replace(/^base_/, '');
+            return valueByStat.has(id) ? [id] : valueByStat.has(stripped) ? [stripped] : [];
+        });
+        // The block's stat ids may carry a "base_" prefix the source stat lacks: fall back to the stripped id.
+        const lookup = (values, id) => values.get(id) ?? values.get(id.replace(/^base_/, '')) ?? 0;
+        const rawValues = record.statIds.map((id) => lookup(valueByStat, id));
+        const selectValues = record.statIds.map((id) => lookup(selectByStat, id));
+        const otherEnd = otherEndByStat ? record.statIds.map((id) => lookup(otherEndByStat, id)) : undefined;
+        const variant = selectValues.some((value) => value !== 0) ? selectVariant(record.variants, selectValues, options, otherEnd) : null;
+        if (variant?.text) {
+            rendered.push({
+                // GGG writes a two-line stat with a literal "\n" in the template: the line comes out with a real line break.
+                line: keepOrStrip(fillTemplate(variant.text, applyHandlers(rawValues, variant.handlers)), options.markup).replace(/\\n/g, '\n'),
+                stats: supplied,
+                depth,
+                order: record.order,
+            });
+        }
+        for (const id of supplied) {
+            consumed.add(id);
+        }
+    }
+    if (options.descriptionOrder) {
+        rendered.sort((a, b) => b.depth - a.depth || a.order - b.order);
+    }
+    return {
+        lines: rendered.map((entry) => entry.line),
+        lineStatIds: rendered.map((entry) => entry.stats),
+        unresolved,
+    };
+}
+/**
+ * Merges a line rendered at a range's first end with the same line at its second, showing each number that differs as
+ * `(first-second)`, or low to high when `ascending`. Lines whose wording differs (a value-dependent variant, "reduced"
+ * at one end and "increased" at the other) cannot share a template, so the second end's line is kept whole.
+ */
+export function mergeRangeLine(minLine, maxLine, ascending = true) {
+    // A minus sign only where no digit or bracket stands before it: the hyphen of a template's own "{0}-{1}" is text.
+    const number = /(?<![\d)])-?\d+(?:\.\d+)?/g;
+    const minSegments = minLine.split(number);
+    const maxSegments = maxLine.split(number);
+    const minNumbers = minLine.match(number) ?? [];
+    const maxNumbers = maxLine.match(number) ?? [];
+    if (minSegments.length !== maxSegments.length || minSegments.some((seg, i) => seg !== maxSegments[i])) {
+        return maxLine;
+    }
+    // `split` always yields one more segment than there are numbers, so every segment index below is present.
+    let out = minSegments[0];
+    for (let i = 0; i < minNumbers.length; i += 1) {
+        const lo = minNumbers[i];
+        const hi = maxNumbers[i];
+        if (lo === hi) {
+            out += lo;
+        }
+        else {
+            out += !ascending || Number(lo) <= Number(hi) ? `(${lo}-${hi})` : `(${hi}-${lo})`;
+        }
+        out += minSegments[i + 1];
+    }
+    return out;
+}
+/**
+ * Renders stats that span a range, one line per block with each changing number as `(low-high)`: a mod's roll, or a
+ * skill's stats from one gem level to another. Each end is rendered on its own and the two merged
+ * ({@link mergeRangeLine}). For a roll, a zero end has no line of its own (`1|#`, `#|-1` leave 0 out), so it takes the
+ * line of the other end: `(0-2)` picks as 2, keeping "+(0-2) Charm Slots" on one template; `zeroTakesOtherEnd: false`
+ * turns that off for level ranges. The two ends pair by the stats each line renders, not by position: a line only one
+ * end draws stays as that end renders it, in its place among the others.
+ */
+export function renderRange(index, statIds, mins, maxs, options = {}) {
+    const { zeroTakesOtherEnd = true, ascending = true, ...renderOptions } = options;
+    const pickAt = (end, other) => (end !== 0 || !zeroTakesOtherEnd ? end : other);
+    const lowSelect = mins.map((min, i) => pickAt(min, maxs[i]));
+    const highSelect = maxs.map((max, i) => pickAt(max, mins[i]));
+    // Each end prefers a line that shows the other end too: "Inherent Rage loss starts (1-2) seconds later", where the file
+    // words 1 apart, keeps the range.
+    // An end with no line of its own (a 0 the other end does not stand in for) asks nothing of the other end's line.
+    const withOther = (own, other) => other.map((value, i) => (value === 0 ? own[i] : value));
+    const low = renderBlock(index, statIds, mins, { ...renderOptions, selectBy: lowSelect, selectWith: withOther(lowSelect, highSelect) });
+    const high = renderBlock(index, statIds, maxs, { ...renderOptions, selectBy: highSelect, selectWith: withOther(highSelect, lowSelect) });
+    const key = (stats) => stats.join('\u0000');
+    const lowIndex = new Map(low.lineStatIds.map((stats, i) => [key(stats), i]));
+    const paired = new Set(high.lineStatIds.flatMap((stats) => lowIndex.get(key(stats)) ?? []));
+    const lines = [];
+    const lineStatIds = [];
+    let nextLow = 0;
+    // Both ends list their lines in the same order (the description files' when asked), so a line only the first end
+    // draws goes in before the second end's next line that comes after it there.
+    const takeLowUpTo = (end) => {
+        for (; nextLow < end; nextLow += 1) {
+            if (!paired.has(nextLow)) {
+                lines.push(low.lines[nextLow]);
+                lineStatIds.push(low.lineStatIds[nextLow]);
+            }
+        }
+    };
+    high.lines.forEach((line, i) => {
+        const at = lowIndex.get(key(high.lineStatIds[i]));
+        if (at === undefined) {
+            lines.push(line);
+        }
+        else {
+            takeLowUpTo(at);
+            nextLow = Math.max(nextLow, at + 1);
+            lines.push(mergeRangeLine(low.lines[at], line, ascending));
+        }
+        lineStatIds.push(high.lineStatIds[i]);
+    });
+    takeLowUpTo(low.lines.length);
+    return { lines, lineStatIds, unresolved: high.unresolved };
+}
+/** A number of a line, as {@link mergeRangeLine} reads one: a minus sign only where no digit or bracket stands before it. */
+const NUMBER = /(?<![\d)])-?\d+(?:\.\d+)?/g;
+/** A range of a line {@link renderRange} wrote, `(low-high)`, or a number it left alone. */
+const RANGE_OR_NUMBER = /\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|(?<![\d)])-?\d+(?:\.\d+)?/g;
+/**
+ * Merges a line rendered at a mod's rolled values with the same line over its range, as the game's advanced tooltip
+ * shows a roll: each number that spans a range as `value(low-high)` ("50(45-54)% increased Spell Damage"), a fixed one
+ * as itself. The words are the rolled line's, as the game keeps them where the file words a value apart: "Has 1(1-3)
+ * Charm Slot". The numbers pair by their place in the line; where the two lines have not as many, the rolled line is
+ * kept whole.
+ */
+export function mergeRolledLine(valueLine, rangeLine) {
+    const valueSegments = valueLine.split(NUMBER);
+    const values = valueLine.match(NUMBER) ?? [];
+    const ranges = [...rangeLine.matchAll(RANGE_OR_NUMBER)];
+    if (values.length !== ranges.length) {
+        return valueLine;
+    }
+    // `split` always yields one more segment than there are numbers, so every index below is present.
+    return values.reduce((out, value, i) => {
+        const [, low, high] = ranges[i];
+        return `${out}${low === undefined ? value : `${value}(${low}-${high})`}${valueSegments[i + 1]}`;
+    }, valueSegments[0]);
+}
+/**
+ * Renders a mod at its rolled values with each roll's range beside it, as the game's advanced tooltip (Alt) shows a
+ * mod: "50(45-54)% increased Spell Damage", "+3 to Level of all Chaos Spell Skills" for a fixed roll. Renders the values
+ * ({@link renderBlock}) and the range ({@link renderRange}) and merges each line with the range line of the same stats
+ * ({@link mergeRolledLine}); a line the range has not stays as the values render it.
+ */
+export function renderRolled(index, statIds, values, mins, maxs, options = {}) {
+    const rolled = renderBlock(index, statIds, values, options);
+    const range = renderRange(index, statIds, mins, maxs, options);
+    const key = (stats) => stats.join('\u0000');
+    const rangeLines = new Map(range.lineStatIds.map((stats, i) => [key(stats), range.lines[i]]));
+    return {
+        ...rolled,
+        lines: rolled.lines.map((line, i) => {
+            const other = rangeLines.get(key(rolled.lineStatIds[i]));
+            return other === undefined ? line : mergeRolledLine(line, other);
+        }),
+    };
+}
+/**
+ * The place of the block describing `statId` in its description file, the key `descriptionOrder` sorts lines by (an
+ * included file's blocks first): lets a caller put lines it writes itself, a mod's whole range, among rendered ones in
+ * the game's order. `null` when the index does not describe the stat.
+ */
+export function statOrder(index, statId) {
+    return findRecord(index, statId)?.order ?? null;
+}
+//# sourceMappingURL=statDescriptions.js.map

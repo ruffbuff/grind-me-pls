@@ -1,0 +1,561 @@
+/**
+ * Interactive allocation, modelled on Path of Building's PassiveSpec: a click allocates the shortest path to a node or
+ * removes a node with what depended on it, and after every change whatever lost its connection to a start is pruned.
+ * Pure graph logic, the page owns the state.
+ *
+ * The rules, each named after the PoB function it follows:
+ * - Connectivity (`FindStartFromNode`, `CanPathThroughAllocMode`): a basic node reaches a start through basic nodes
+ *   alone, a weapon-set node through basic nodes and its own set. Unlock constraints don't matter here.
+ * - Starts: the class start; for ascendancy nodes their ascendancy's start; for the main tree also an allocated
+ *   ascendancy node that links into it (0.5's "Path of the Warrior") or opens another class's start (1.0's picked
+ *   Pathfinder path, PoB's `AlternateClassStart`). Free nodes (`isFreeAllocate`) always stay.
+ * - Pruning (`BuildAllDependsAndPaths`): every allocated node that is not connected goes, after every change.
+ * - Removal (`DeallocNode`): the node, the conditional nodes it helps unlock, then the pruning above.
+ * - Allocation (`BuildNodePathsToRootNodes`, `GetEffectiveAllocationPath`): the shortest path from any allocated node
+ *   the paint mode may root at, never entering a locked conditional node. A basic path may root at a weapon-set node:
+ *   that set's branch back to the basic tree is promoted to basic. Keystones, jewel sockets and ascendancy nodes are
+ *   always basic: a set path never steps on an unallocated keystone or socket nor ends on one, so a set click on a
+ *   socket allocates nothing (PoB's `isUnallocGlobalNode`, since its #2624).
+ * - Multiple choice (`AllocNode`): allocating an option drops its allocated siblings.
+ */
+import { ascendancyNodeOwner } from './ascendancy.js';
+import { alternateClassStarts, effectivePick, withVariantPicks } from './variants.js';
+import { WEAPON_SETS } from './weaponSets.js';
+/** Shared empty set, so the common (unblocked) path avoids an allocation. */
+const EMPTY_SET = new Set();
+/** Switching class must deactivate everything (the old tree and ascendancy are meaningless under a new start). */
+export function freshAllocation(classId) {
+    return { classId, allocated: [] };
+}
+/**
+ * Whether a conditional node (GGG `unlockConstraint`) is open: ALL its unlock nodes are allocated, as in PoB's
+ * checkUnlockConstraints. One without unlock nodes never opens. Every other node is always open. Some 1.0 nodes unlock
+ * on a variant pick rather than a node: pass `allocated` through {@link withVariantPicks} for those.
+ */
+export function isUnlocked(node, allocated) {
+    return !node.conditional || (node.unlockNodes !== undefined && node.unlockNodes.every((id) => allocated.has(id)));
+}
+/**
+ * A main-tree node a path can step on: no mastery, ascendancy node or hidden socket, and not the synthetic centre node
+ * (`root`, parses to NaN) that wires every start through the hub. With `activeStart`, every other class's start is
+ * excluded too, or a path could bridge the gateways flanking a foreign start by stepping through it.
+ */
+function isWalkable(node, activeStart) {
+    if (Number.isNaN(node.skill) || node.ascendancyName || node.isMastery) {
+        return false;
+    }
+    if (node.noRadius && node.isJewelSocket) {
+        return false;
+    }
+    return activeStart === undefined || !node.classesStart?.length || node.skill === activeStart;
+}
+/**
+ * Undirected adjacency of walkable main-tree nodes. Class-start edges are kept (unlike in the drawn scene) so paths can
+ * root there. Conditional nodes join once `allocated` unlocks them; without it they stay out. The functions below add
+ * what a graph lacks and block what got locked since, so a caller may keep one graph per class.
+ */
+export function buildTreeGraph(data, activeStart, allocated) {
+    return graphOf(data, (node) => isWalkable(node, activeStart) && isUnlocked(node, allocated ?? EMPTY_SET));
+}
+/** Self-contained subgraph of one ascendancy (start node as root): ascendancy points are separate from the main tree. */
+export function buildAscendancyGraph(data, ascendancy) {
+    const owner = ascendancyNodeOwner(data, ascendancy);
+    return graphOf(data, (node) => node.ascendancyName === owner);
+}
+/** The pathing root of an ascendancy panel, or undefined when the data has none. */
+export function ascendancyStartNode(data, ascendancy) {
+    const owner = ascendancyNodeOwner(data, ascendancy);
+    for (const node of Object.values(data.nodes)) {
+        if (node.isAscendancyStart && node.ascendancyName === owner) {
+            return node.skill;
+        }
+    }
+    return undefined;
+}
+/** Undirected adjacency of the nodes `include` admits, linked wherever both ends are admitted. */
+function graphOf(data, include) {
+    const graph = new Map();
+    const linksOf = (id) => {
+        let set = graph.get(id);
+        if (!set) {
+            set = new Set();
+            graph.set(id, set);
+        }
+        return set;
+    };
+    for (const node of Object.values(data.nodes)) {
+        if (!include(node)) {
+            continue;
+        }
+        const links = linksOf(node.skill);
+        for (const conn of node.connections) {
+            const target = data.nodes[conn.id];
+            if (target && include(target)) {
+                links.add(conn.id);
+                linksOf(conn.id).add(node.skill);
+            }
+        }
+    }
+    return graph;
+}
+/** BFS path from any of `sources` to `target`, excluding the sources, including the target. `[]` if the target is a source, `null` if unreachable. `blocked` nodes are never traversed. */
+export function pathToNode(graph, sources, target, blocked = EMPTY_SET) {
+    return search(graph, sources, target, (id) => !blocked.has(id))?.path ?? null;
+}
+/** Nodes of `allowed` connected to `roots` through `allowed` nodes (the roots themselves excluded). */
+export function reachable(graph, roots, allowed) {
+    const kept = new Set();
+    const seen = new Set();
+    const queue = [];
+    for (const root of roots) {
+        seen.add(root);
+        queue.push(root);
+    }
+    for (let head = 0; head < queue.length; head++) {
+        const current = queue[head];
+        for (const next of graph.get(current) ?? []) {
+            if (seen.has(next) || !allowed.has(next)) {
+                continue;
+            }
+            seen.add(next);
+            kept.add(next);
+            queue.push(next);
+        }
+    }
+    return kept;
+}
+/**
+ * BFS from `sources` (tried in order, so an earlier source wins a tie) to `target`, stepping only where `canEnter`
+ * allows. Returns the path (sources excluded, target included) and the source it starts from.
+ */
+function search(graph, sources, target, canEnter) {
+    const roots = new Set(sources);
+    if (roots.has(target)) {
+        return { path: [], root: target };
+    }
+    const prev = new Map();
+    const seen = new Set(roots);
+    const queue = [...roots];
+    for (let head = 0; head < queue.length; head++) {
+        const current = queue[head];
+        for (const next of graph.get(current) ?? []) {
+            if (seen.has(next) || !canEnter(next)) {
+                continue;
+            }
+            seen.add(next);
+            prev.set(next, current);
+            if (next === target) {
+                const path = [];
+                let step = target;
+                while (!roots.has(step)) {
+                    path.push(step);
+                    step = prev.get(step);
+                }
+                return { path: path.reverse(), root: step };
+            }
+            queue.push(next);
+        }
+    }
+    return null;
+}
+/** Keystones, jewel sockets and socket holders: shared by every weapon set, so a set path cannot go through them. */
+function isGlobalNode(node) {
+    return !!(node && (node.isKeystone || node.isJewelSocket || node.containJewelSocket));
+}
+/** Keystones, jewel sockets, socket holders and ascendancy nodes are always shared (mode 0), as in PoB. */
+function isForcedBasic(node) {
+    return isGlobalNode(node) || !!node?.ascendancyName;
+}
+function modeOf(weaponSets, id) {
+    return weaponSets[id] ?? 0;
+}
+const indexCache = new WeakMap();
+function indexOf(data) {
+    let index = indexCache.get(data);
+    if (!index) {
+        const nodes = Object.values(data.nodes);
+        const isMain = (node) => !!node && isWalkable(node) && !node.classesStart?.length;
+        const neighbours = new Map();
+        const link = (a, b) => {
+            neighbours.set(a, (neighbours.get(a) ?? new Set()).add(b));
+        };
+        for (const node of nodes) {
+            for (const conn of node.connections) {
+                link(node.skill, conn.id);
+                link(conn.id, node.skill);
+            }
+        }
+        index = {
+            conditionals: nodes.filter((node) => node.conditional),
+            neighbours,
+            gateways: new Set(nodes
+                .filter((node) => node.ascendancyName && [...(neighbours.get(node.skill) ?? [])].some((id) => isMain(data.nodes[id])))
+                .map((node) => node.skill)),
+            ascendancies: new Map(),
+        };
+        indexCache.set(data, index);
+    }
+    return index;
+}
+function ascendancyOf(data, owner) {
+    const { ascendancies } = indexOf(data);
+    let entry = ascendancies.get(owner);
+    if (!entry) {
+        entry = { graph: buildAscendancyGraph(data, owner), start: ascendancyStartNode(data, owner) };
+        ascendancies.set(owner, entry);
+    }
+    return entry;
+}
+/** Conditional nodes `allocated` leaves locked. Paths never enter them nor root at them (PoB's unlock checks). */
+function lockedNodes(data, allocated) {
+    return new Set(indexOf(data).conditionals.filter((node) => !isUnlocked(node, allocated)).map((node) => node.skill));
+}
+/** `graph` plus the `extra` nodes it lacks, each linked to its neighbours in `graph` or `extra`. Shares unchanged sets. */
+function withNodes(graph, data, extra) {
+    const wanted = new Set([...extra].filter((id) => !graph.has(id)));
+    if (wanted.size === 0) {
+        return graph;
+    }
+    const out = new Map(graph);
+    const copied = new Set();
+    const linksOf = (id) => {
+        if (!copied.has(id)) {
+            out.set(id, new Set(graph.get(id)));
+            copied.add(id);
+        }
+        return out.get(id);
+    };
+    for (const id of wanted) {
+        const links = linksOf(id);
+        for (const neighbour of indexOf(data).neighbours.get(id) ?? []) {
+            if (graph.has(neighbour) || wanted.has(neighbour)) {
+                links.add(neighbour);
+                linksOf(neighbour).add(id);
+            }
+        }
+    }
+    return out;
+}
+/** Allocated ascendancy nodes connected to their ascendancy's start, the start itself when allocated (PoB allocates it), and allocated free nodes. */
+function ascendancyKept(data, allocated) {
+    const byOwner = new Map();
+    const kept = new Set();
+    for (const id of allocated) {
+        const owner = data.nodes[id]?.ascendancyName;
+        if (owner) {
+            byOwner.set(owner, (byOwner.get(owner) ?? new Set()).add(id));
+        }
+    }
+    for (const [owner, ids] of byOwner) {
+        const { graph, start } = ascendancyOf(data, owner);
+        // Data without the ascendancy's start node can't say what is connected: its nodes stay as they are.
+        const connectedIds = start === undefined ? ids : new Set([...reachable(graph, [start], ids), ...(ids.has(start) ? [start] : [])]);
+        for (const id of connectedIds) {
+            kept.add(id);
+        }
+    }
+    for (const id of allocated) {
+        if (data.nodes[id]?.isFreeAllocate) {
+            kept.add(id);
+        }
+    }
+    return kept;
+}
+/** The allocated nodes still connected to a start under PoB's rules (see the module doc). Locks play no part. */
+function connected(data, graph, startNode, allocated, picks) {
+    const { weaponSets } = picks;
+    const kept = ascendancyKept(data, allocated);
+    // Main-tree roots an allocated ascendancy node opens: a node linked into the main tree, or another class's start.
+    const gates = [...[...kept].filter((id) => indexOf(data).gateways.has(id)), ...alternateClassStarts(data, kept, picks.variantChoices)];
+    const conditionals = [...allocated].filter((id) => {
+        const node = data.nodes[id];
+        return node?.conditional && isWalkable(node, startNode);
+    });
+    const walk = withNodes(graph, data, [...conditionals, ...gates]);
+    const roots = [startNode, ...gates];
+    const basic = new Set();
+    const sets = new Map(WEAPON_SETS.map((set) => [set, new Set()]));
+    for (const id of allocated) {
+        if (data.nodes[id]?.ascendancyName) {
+            continue;
+        }
+        const mode = modeOf(weaponSets, id);
+        (mode === 0 ? basic : sets.get(mode)).add(id);
+    }
+    const viaBasic = reachable(walk, roots, basic);
+    for (const id of viaBasic) {
+        kept.add(id);
+    }
+    for (const own of sets.values()) {
+        for (const id of reachable(walk, roots, new Set([...viaBasic, ...own]))) {
+            kept.add(id);
+        }
+    }
+    if (allocated.has(startNode)) {
+        kept.add(startNode);
+    }
+    return kept;
+}
+/**
+ * `allocated` less `removed`, then pruned to what stays connected, repeated until stable. A conditional node goes with
+ * any unlock node that goes (PoB adds it to the unlock node's `depends`); one that was already locked stays.
+ */
+function settle(data, graph, startNode, allocated, picks, removed = []) {
+    // A variant node that goes takes its pick with it: the nodes that pick unlocked go too.
+    const picksOf = (ids) => [...ids].flatMap((id) => {
+        const pick = effectivePick(data, id, picks.variantChoices);
+        return pick === undefined ? [] : [pick];
+    });
+    const gone = new Set([...removed, ...picksOf(removed)]);
+    let keep = new Set([...allocated].filter((id) => !gone.has(id)));
+    for (;;) {
+        const kept = connected(data, graph, startNode, keep, picks);
+        const dropped = [...keep].filter((id) => !kept.has(id));
+        for (const id of [...dropped, ...picksOf(dropped)]) {
+            gone.add(id);
+        }
+        const unlockedByGone = [...kept].filter((id) => data.nodes[id]?.unlockNodes?.some((unlock) => gone.has(unlock)));
+        if (dropped.length === 0 && unlockedByGone.length === 0) {
+            return kept;
+        }
+        for (const id of unlockedByGone) {
+            gone.add(id);
+            kept.delete(id);
+        }
+        keep = kept;
+    }
+}
+/** `alloc` cut down to `keep`, its weapon-set tags and variant picks included. */
+function keepOnly(alloc, keep) {
+    const weaponSets = {};
+    const variantChoices = {};
+    for (const id of alloc.allocated) {
+        if (keep.has(id) && alloc.weaponSets[id] !== undefined) {
+            weaponSets[id] = alloc.weaponSets[id];
+        }
+        if (keep.has(id) && alloc.variantChoices?.[id] !== undefined) {
+            variantChoices[id] = alloc.variantChoices[id];
+        }
+    }
+    return {
+        allocated: alloc.allocated.filter((id) => keep.has(id)),
+        weaponSets,
+        ...(alloc.variantChoices ? { variantChoices } : {}),
+    };
+}
+/** The path a click on the unallocated `target` takes in paint `mode`, or null when nothing reaches it. */
+function plan(data, graph, startNode, current, target, mode) {
+    const node = data.nodes[target];
+    const kept = settle(data, graph, startNode, new Set(current.allocated), current);
+    const base = keepOnly(current, kept);
+    const locked = lockedNodes(data, withVariantPicks(data, kept, base.variantChoices));
+    if (!node || target === startNode || node.isAscendancyStart || kept.has(target) || locked.has(target)) {
+        return null;
+    }
+    const open = base.allocated.filter((id) => !locked.has(id));
+    // A set path never steps on an unallocated keystone or socket, nor ends on one (PoB's isUnallocGlobalNode).
+    const canEnter = (id) => !kept.has(id) && !locked.has(id) && !(mode > 0 && isGlobalNode(data.nodes[id]));
+    if (node.ascendancyName) {
+        const { graph: ascGraph, start } = ascendancyOf(data, node.ascendancyName);
+        const own = open.filter((id) => data.nodes[id]?.ascendancyName === node.ascendancyName);
+        const found = start === undefined ? null : search(ascGraph, [start, ...own], target, canEnter);
+        return found ? { base, add: found.path, promote: [] } : null;
+    }
+    const index = indexOf(data);
+    const gates = [...open.filter((id) => index.gateways.has(id)), ...alternateClassStarts(data, open, base.variantChoices)];
+    const unlocked = index.conditionals.filter((cond) => !locked.has(cond.skill) && isWalkable(cond, startNode)).map((cond) => cond.skill);
+    const walk = withNodes(graph, data, [...unlocked, ...gates]);
+    const main = open.filter((id) => !data.nodes[id]?.ascendancyName);
+    const inMode = (set) => main.filter((id) => modeOf(base.weaponSets, id) === set);
+    const basicRoots = [startNode, ...gates, ...inMode(0)];
+    // A basic path may root anywhere, preferring the basic tree on a tie (PoB's preferNormalRoot); a set path roots at the
+    // basic tree or its own set only.
+    const sources = mode === 0 ? [...basicRoots, ...WEAPON_SETS.flatMap(inMode)] : [...basicRoots, ...inMode(mode)];
+    const found = search(walk, sources, target, canEnter);
+    if (!found) {
+        return null;
+    }
+    const rootMode = modeOf(base.weaponSets, found.root);
+    if (mode !== 0 || rootMode === 0) {
+        return { base, add: found.path, promote: [] };
+    }
+    // A basic path rooted on a weapon-set branch promotes that branch, back to the basic tree, to basic.
+    const branch = search(walk, basicRoots, found.root, (id) => kept.has(id) && !locked.has(id) && modeOf(base.weaponSets, id) === rootMode);
+    return { base, add: found.path, promote: branch?.path ?? [found.root] };
+}
+/** Applies `p` in paint `mode`: tags the new nodes, promotes, drops sibling choices, then prunes. */
+function apply(data, graph, startNode, p, mode) {
+    const weaponSets = { ...p.base.weaponSets };
+    for (const id of p.add) {
+        if (mode === 0 || isForcedBasic(data.nodes[id])) {
+            delete weaponSets[id];
+        }
+        else {
+            weaponSets[id] = mode;
+        }
+    }
+    for (const id of p.promote) {
+        delete weaponSets[id];
+    }
+    const next = { ...p.base, allocated: [...p.base.allocated, ...p.add], weaponSets };
+    const ids = new Set(next.allocated);
+    const siblings = p.add
+        .filter((id) => data.nodes[id]?.isMultipleChoiceOption)
+        .flatMap((id) => choiceSiblings(data, id))
+        .filter((id) => ids.has(id));
+    return keepOnly(next, settle(data, graph, startNode, ids, next, siblings));
+}
+/** The other options of every multiple-choice parent `option` hangs off. */
+function choiceSiblings(data, option) {
+    const { neighbours } = indexOf(data);
+    const siblings = new Set();
+    for (const parent of neighbours.get(option) ?? []) {
+        if (!data.nodes[parent]?.isMultipleChoice) {
+            continue;
+        }
+        for (const id of neighbours.get(parent) ?? []) {
+            if (id !== option && data.nodes[id]?.isMultipleChoiceOption) {
+                siblings.add(id);
+            }
+        }
+    }
+    return [...siblings];
+}
+/**
+ * What a click on the unallocated main-tree `target` does in paint `mode`, or `null` when it changes nothing (an
+ * allocated target is a removal: see {@link weaponSetRemovalSet}). Exactly what {@link toggleAllocationInMode} does,
+ * so a hover preview can show it: a keystone or jewel socket the click would prune at once (on a weapon-set branch)
+ * is not in `add`, and a click that adds nothing may still `remove` a stale import's unconnected nodes.
+ */
+export function allocationOutcome(data, startNode, current, target, mode, graph = buildTreeGraph(data, startNode, new Set(current.allocated))) {
+    if (current.allocated.includes(target) || data.nodes[target]?.ascendancyName) {
+        return null;
+    }
+    const p = plan(data, graph, startNode, current, target, mode);
+    const next = p ? apply(data, graph, startNode, p, mode) : toggle(data, graph, startNode, current, target, mode, false);
+    return outcomeOf(current, next, p?.promote ?? []);
+}
+/** The nodes a click on the unallocated `target` adds: {@link allocationOutcome}'s `add`, or `null` when there are none. */
+export function allocationPath(data, startNode, current, target, mode, graph = buildTreeGraph(data, startNode, new Set(current.allocated))) {
+    const add = allocationOutcome(data, startNode, current, target, mode, graph)?.add ?? [];
+    return add.length > 0 ? add : null;
+}
+/**
+ * What a click on `target` in `ascendancy`'s panel does, an allocation or a removal alike, or `null` when it changes
+ * nothing. Exactly what {@link toggleAscendancyAllocation} does, so `remove` lists the main-tree nodes that go with an
+ * ascendancy node too (the Oracle's unlocked cluster, what a Pathfinder path connected).
+ */
+export function ascendancyOutcome(data, ascendancy, current, target, mainStart, graph = buildTreeGraph(data, mainStart, new Set(current.allocated))) {
+    return outcomeOf(current, toggleAscendancyAllocation(data, ascendancy, current, target, mainStart, graph), []);
+}
+/** The change from `current` to `next`. A node `next` keeps was never new, even if a path ran through it again. */
+function outcomeOf(current, next, promote) {
+    const before = new Set(current.allocated);
+    const after = new Set(next.allocated);
+    const add = next.allocated.filter((id) => !before.has(id));
+    const remove = current.allocated.filter((id) => !after.has(id));
+    return add.length + remove.length === 0 ? null : { add, remove, promote: promote.filter((id) => after.has(id)) };
+}
+/**
+ * What a click on the allocated main-tree `target` removes under weapon-set rules, given the main-tree `graph` and the
+ * class start as `startNode`: the target, the conditional nodes it helps
+ * unlock, and every node then left unconnected (PoB prunes those after any change, so a stale import goes too).
+ * Exposed so the hover preview shows exactly what a click removes. Pass the build's `variantChoices` when a variant
+ * pick roots main-tree nodes (a Pathfinder path); without them an allocated variant node counts as its first pick.
+ */
+export function weaponSetRemovalSet(graph, startNode, allocated, weaponSets, target, data, variantChoices) {
+    if (!allocated.has(target) || isStart(data, startNode, target) || data.nodes[target]?.ascendancyName) {
+        return new Set();
+    }
+    const keep = settle(data, graph, startNode, allocated, { weaponSets, ...(variantChoices ? { variantChoices } : {}) }, [target]);
+    return new Set([...allocated].filter((id) => !keep.has(id)));
+}
+/** {@link weaponSetRemovalSet} for an allocation without weapon sets. Pass the build's `variantChoices` as it says. */
+export function removalSet(graph, startNode, allocated, target, data, variantChoices) {
+    return weaponSetRemovalSet(graph, startNode, allocated, {}, target, data, variantChoices);
+}
+/** A start roots the tree, so a click on it changes nothing, as in PoB: the class start or an ascendancy's. */
+function isStart(data, startNode, id) {
+    return id === startNode || !!data.nodes[id]?.isAscendancyStart;
+}
+/** Toggles `target` when `editable`; any other click only prunes, as PoB keeps an allocation (a stale import is cleaned on the first click). */
+function toggle(data, graph, startNode, current, target, mode, editable) {
+    const allocated = new Set(current.allocated);
+    if (editable && !isStart(data, startNode, target)) {
+        if (allocated.has(target)) {
+            return keepOnly(current, settle(data, graph, startNode, allocated, current, [target]));
+        }
+        const p = plan(data, graph, startNode, current, target, mode);
+        if (p) {
+            return apply(data, graph, startNode, p, mode);
+        }
+    }
+    return pruneAllocation(data, startNode, current, graph);
+}
+/**
+ * `current` cut down to what stays connected under PoB's rules (see the module doc), or `current` itself when it all
+ * holds: what any click prunes first. For checking an allocation outside the editor, such as a build carried over to a
+ * new patch. Unlike reachability over {@link buildTreeGraph}, which leaves other classes' starts out, it roots main-tree
+ * paths at the class start a picked Pathfinder path opens. `startNode` and `graph` as for {@link toggleAllocationInMode}.
+ */
+export function pruneAllocation(data, startNode, current, graph = buildTreeGraph(data, startNode, new Set(current.allocated))) {
+    const allocated = new Set(current.allocated);
+    const kept = settle(data, graph, startNode, allocated, current);
+    return kept.size === allocated.size ? current : keepOnly(current, kept);
+}
+/**
+ * Toggles a main-tree node in a paint mode (0 basic, 1-3 weapon set I-III): removes an allocated one (see
+ * {@link weaponSetRemovalSet}) or allocates the path to it (see {@link allocationOutcome}), tagging the new nodes with
+ * the mode. Ascendancy nodes go through {@link toggleAscendancyAllocation}, which knows the active ascendancy. Pass the
+ * class start as `startNode`, and a prebuilt `graph` to avoid recomputing it. The caller owns the point budget.
+ */
+export function toggleAllocationInMode(data, startNode, current, target, mode, graph = buildTreeGraph(data, startNode, new Set(current.allocated))) {
+    return toggle(data, graph, startNode, current, target, mode, !data.nodes[target]?.ascendancyName);
+}
+/**
+ * {@link toggleAllocationInMode} for an allocation without weapon sets. Returns the new ids (start implicit). Pass the
+ * build's `variantChoices` when it has picks: without them every allocated variant node counts as its first pick.
+ */
+export function toggleAllocation(data, startNode, allocated, target, graph = buildTreeGraph(data, startNode, allocated), variantChoices) {
+    const current = { allocated: [...allocated], weaponSets: {}, ...(variantChoices ? { variantChoices: { ...variantChoices } } : {}) };
+    return toggleAllocationInMode(data, startNode, current, target, 0, graph).allocated;
+}
+/**
+ * Toggles a node of `ascendancy`'s panel; a node of any other ascendancy is left alone. Removing one also drops the
+ * main-tree nodes that depended on it: conditional nodes it helps unlock and what Pathfinder's paths connected.
+ * `mainStart` is the class start and `graph` the main-tree graph, as for {@link toggleAllocationInMode}.
+ */
+export function toggleAscendancyAllocation(data, ascendancy, current, target, mainStart, graph = buildTreeGraph(data, mainStart, new Set(current.allocated))) {
+    const editable = data.nodes[target]?.ascendancyName === ascendancyNodeOwner(data, ascendancy);
+    return toggle(data, graph, mainStart, current, target, 0, editable);
+}
+/**
+ * Drops every allocated node of `ascendancy` and what depended on them, as {@link toggleAscendancyAllocation} does. Called
+ * with the OLD ascendancy before activating a new one. Unlike PoB, which keeps a conditional node the old ascendancy
+ * unlocked (hidden, yet allocated), this drops it.
+ */
+export function clearAscendancyAllocation(data, current, ascendancy, mainStart) {
+    const owner = ascendancyNodeOwner(data, ascendancy);
+    const allocated = new Set(current.allocated);
+    const removed = current.allocated.filter((id) => data.nodes[id]?.ascendancyName === owner);
+    return keepOnly(current, settle(data, buildTreeGraph(data, mainStart, allocated), mainStart, allocated, current, removed));
+}
+/**
+ * Picks `effect` (one of its `options`) for the variant node `node`, then prunes what the old pick rooted: a Pathfinder
+ * path's main-tree nodes go when another path is picked, as PoB's `SwitchVariantNode` + rebuild does. `node` must be
+ * allocated (it starts on its first pick); anything else changes nothing. `mainStart` and `graph` as for
+ * {@link toggleAllocationInMode}.
+ */
+export function chooseVariant(data, current, node, effect, mainStart, graph = buildTreeGraph(data, mainStart, new Set(current.allocated))) {
+    const variant = data.nodes[node];
+    if (!variant?.isMultipleChoiceVariant ||
+        !variant.options?.some((option) => option.id === effect) ||
+        !current.allocated.includes(node)) {
+        return current;
+    }
+    const next = { ...current, variantChoices: { ...current.variantChoices, [node]: effect } };
+    // The old pick goes, so do the nodes it unlocked.
+    const old = effectivePick(data, node, current.variantChoices);
+    return keepOnly(next, settle(data, graph, mainStart, new Set(next.allocated), next, old !== effect && old !== undefined ? [old] : []));
+}
+//# sourceMappingURL=allocate.js.map
