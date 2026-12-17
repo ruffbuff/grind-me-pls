@@ -1,7 +1,7 @@
 // ---------- Импорт PoB (Path of Building PoE2): код или ссылка ----------
 // Format reference: PathOfBuilding-PoE2 src/Classes/PassiveSpec.lua (Spec, WeaponSetN, Overrides),
 // ItemsTab (Items/ItemSet/Slot), SkillsTab (Skills/SkillSet/Skill/Gem), BuildSiteTools.lua (share sites).
-function openImport(group){impGroup=group;resetPlanner();$("#guideLinks").value="";$("#guideText").value="";$("#impTitle").textContent=group==="own"?"Свой билд":"Чужой билд";
+function openImport(group){impGroup=group;resetPlanner();$("#guideText").value="";$("#impTitle").textContent=group==="own"?"Свой билд":"Чужой билд";
  $("#pobCode").value="";$("#impStatus").textContent="";$("#impDlg").showModal()}
 $("#impClose").onclick=()=>$("#impDlg").close();
 
@@ -107,14 +107,14 @@ async function importPoB(raw,group){const d=await pobXml(await pobCodeFrom(raw))
  if(specs.length&&TREE){const parsed=specs.map(sp=>pobSpec(sp,h));const a=parsed[activeIdx];
   Object.assign(b.tree,{cls:a.cls,asc:a.asc,nodes:a.nodes,ws:a.ws,attr:a.attr,variants:a.variants});skipped=a.skipped;
   // Several tree specs (leveling steps in most guides): each becomes a stage, viewable in the tree tab
-  if(parsed.length>1)b.variants=parsed.map((p,i)=>({name:p.title||`Дерево ${i+1}`,gems:b.gems,slotHints:{},nodes:p.nodes,cls:p.cls,asc:p.asc,ws:p.ws,attr:p.attr}));
+  if(parsed.length>1)b.variants=parsed.map((p,i)=>({name:p.title||`Дерево ${i+1}`,gems:b.gems,slotHints:{},nodes:p.nodes,cls:p.cls,asc:p.asc,ws:p.ws,attr:p.attr,variants:p.variants}));
   b.pobTree=a.version}
  b.pobSkipped=skipped;
  return b}
 
-$("#impGo").onclick=async()=>{const st=$("#impStatus"),go=$("#impGo");st.textContent="Импортирую…";go.disabled=true;$("#pobCode").disabled=$("#guideLinks").disabled=$("#impClose").disabled=true;$("#impDlg").oncancel=e=>e.preventDefault();
+$("#impGo").onclick=async()=>{const st=$("#impStatus"),go=$("#impGo");st.textContent="Импортирую…";go.disabled=true;$("#pobCode").disabled=$("#impClose").disabled=true;$("#impDlg").oncancel=e=>e.preventDefault();
  try{const b=await importLinkOrCode($("#pobCode").value,impGroup);if(!b)return;$("#impDlg").close();addBuild(b);
   const n=Object.keys(b.items).length,g=(b.gems||"").split("\n").filter(Boolean).length;
   if(b.source==="guide")return flash("Ссылка на гайд сохранена");flash(`Импорт ${b.source==="maxroll"?"Maxroll":"PoB"}: пассивов ${b.tree.nodes.length}${b.pobSkipped?` (не найдено в дереве ${b.pobSkipped}${b.pobTree?", дерево PoB "+b.pobTree:""})`:""}, предметов ${n}, сетапов ${g}`)}
  catch(e){st.textContent="Не получилось: "+(e&&e.message||e)}
- finally{$("#impDlg").oncancel=null;$("#pobCode").disabled=$("#guideLinks").disabled=$("#impClose").disabled=false;go.disabled=false}};
+ finally{$("#impDlg").oncancel=null;$("#pobCode").disabled=$("#impClose").disabled=false;go.disabled=false}};

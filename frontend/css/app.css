@@ -295,3 +295,10 @@ button.danger{color:var(--bad)}button.danger:hover,button.danger:focus-visible{b
 button.bcard{text-align:left;color:inherit;font:inherit}
 .gcard .gx{opacity:.55}.gcard:hover .gx,.gcard .gx:focus-visible{opacity:1}
 .bSeg.bInfo{cursor:default}
+
+#passivesPanel{width:min(720px,94vw)}
+#passiveResults{display:grid;gap:8px;max-height:62vh;overflow:auto;overflow-wrap:anywhere}
+#passiveResults button{text-align:left;white-space:normal}
+#passiveResults select,#plannerOptions select,#guideLinks,#compareGuide{min-width:0;max-width:100%}
+#passiveResults select{flex:1}
+#plannerOptions label{display:grid;gap:4px;margin:6px 0}

@@ -1,13 +1,13 @@
 // ---------- Откат действий в дереве ----------
 // Снимки состояния выбора (узлы, наборы оружия, класс, ассенданси). История отдельно для каждого билда.
 let TREE_HIST=[],HIST_BUILD=null;
-function snapTree(){return JSON.stringify({nodes:[...allocSet],ws:{...WS},asc:treeAsc,cls:treeCls})}
+function snapTree(){return JSON.stringify({nodes:[...allocSet],attr:B().tree.attr||{},variants:B().tree.variants||{},ws:{...WS},asc:treeAsc,cls:treeCls})}
 function updateUndoBtn(){const b=$("#tUndo");if(b)b.disabled=!TREE_HIST.length}
 function pushHist(){const id=B().id;if(HIST_BUILD!==id){TREE_HIST=[];HIST_BUILD=id}
  TREE_HIST.push(snapTree());if(TREE_HIST.length>300)TREE_HIST.shift();updateUndoBtn()}
-function undoTree(){if(HIST_BUILD!==B().id||!TREE_HIST.length){flash("Нечего отменять");return}
+function undoTree(){if(stageLocked())return;if(HIST_BUILD!==B().id||!TREE_HIST.length){flash("Нечего отменять");return}
  const s=JSON.parse(TREE_HIST.pop());const clsChanged=s.cls!==treeCls;
- const b=B();b.tree.nodes=s.nodes;b.tree.ws=s.ws;b.tree.asc=s.asc;b.tree.cls=s.cls;save();
+ const b=B();b.tree.attr=s.attr;b.tree.variants=s.variants;b.tree.nodes=s.nodes;b.tree.ws=s.ws;b.tree.asc=s.asc;b.tree.cls=s.cls;save();
  renderTree({fit:clsChanged});renderOverview();updateUndoBtn();flash("Отменено")}
 $("#tUndo").onclick=undoTree;
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&S.tab==="tree"&&S.view==="build"&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"")){e.preventDefault();undoTree()}});
@@ -55,7 +55,7 @@ function buildModel(){const scene=CORE.buildScene(DATAX,{allocation:{allocated:[
  TREE={nodes,starts,classes,ascStart};indexBP();
 }
 // Сцена под текущий выбор: выбранные узлы; асценданси смещается в хаб, как в игре
-function buildView(){const alloc={allocated:[...allocSet].map(Number),ascendId:treeAsc||undefined,classId:treeCls};
+function buildView(){const alloc=treeAllocation();
  const scene=CORE.buildScene(DATAX,{allocation:alloc});
  const off=treeAsc?CORE.ascendancyOffset(scene,treeAsc):null;
  const ok=asc=>!asc||asc===treeAsc;
@@ -165,9 +165,10 @@ function positionTip(x,y){const r=TIP.getBoundingClientRect();let px=x+16,py=y+1
 function showTip(n,x,y){const id=String(n.skill),raw=RAWTREE&&RAWTREE.nodes[n.skill];
  if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
  TIP.className="tip poe gtip";
- const tip=raw?gameTip({kind:"node",node:raw}):null;
+ const choice=CORE.shownNode(DATAX,Number(id),treeAllocation());
+ const tip=raw&&choice?.name===raw.name?gameTip({kind:"node",node:raw}):null;
  if(tip){renderTT(TIP,tip)}
- else{TIP.textContent="";const d=DATAX.nodes[n.skill]||{};TIP.append(el("div",d.name||TREE.nodes[id]?.n||"Узел","tn"),el("div",KIND_NAME[n.kind]||n.kind,"tk"));
+ else{TIP.textContent="";const d=choice||DATAX.nodes[n.skill]||{};TIP.append(el("div",d.name||TREE.nodes[id]?.n||"Узел","tn"),el("div",KIND_NAME[n.kind]||n.kind,"tk"));
   (d.stats||[]).forEach(t=>TIP.append(el("div",t,"tbody")))}
  let st;
  if(allocSet.has(id))st="Выбран. Клик — снять";
@@ -230,13 +231,11 @@ function setupTreeInput(){const cv=treeCanvas;
  new ResizeObserver(()=>queueDraw()).observe(cv)}
 // Очки по наборам: основа (без набора), набор 1 и набор 2 (ws: узел → 1 или 2, как weapon_set в Build Planner)
 function countTree(nodes,cls,asc,ws={}){if(!TREE||cls==null||!TREE.starts[cls])return null;
- const st=TREE.starts[cls],af=asc?TREE.ascStart[asc]:null;let main=0,an=0,base=0,set1=0,set2=0;
- for(const id of nodes||[]){if(id===st||id===af||!TREE.nodes[id])continue;if(TREE.nodes[id].a){an++;continue}
-  main++;const w=(ws||{})[String(id)];if(w===1)set1++;else if(w===2)set2++;else base++}
- return{main,asc:an,base,set1,set2}}
+ const u=CORE.pointUsage(DATAX,{allocated:nodes.map(Number),ascendId:asc||undefined,classId:cls,weaponSets:ws});
+ return {main:u.main,asc:u.ascendancy,base:u.basic,set1:u.weaponSets[1]||0,set2:u.weaponSets[2]||0}}
 // Полоска бюджетов: основа / набор I / набор II. Клик выбирает, куда пишутся новые узлы (как в эталоне). Лимиты: «Всего очков» или запас 123 / 24.
 function renderBudget(c){const box=$("#tBudget");if(!box)return;box.textContent="";
- const basicLim=+$("#tTotal").value||123,setLim=24,mode=+$("#tPaint").value||0;
+ const basicLim=+$("#tTotal").value||((DATAX.points?.basic||123)+CORE.passivePointBonus(DATAX,[...allocSet].map(Number),treeChoices().variantChoices)),setLim=DATAX.points?.weaponSet||24,mode=+$("#tPaint").value||0;
  const seg=(m,label,used,lim,color)=>{const x=el("button","","bSeg"+(mode===m?" on":"")+(used>lim?" over":""));x.style.setProperty("--c",color);
   x.append(el("span",label,"bLbl"),el("b",`${used} / ${lim}`));x.title=`Новые узлы пишутся в «${label}»`;
   x.onclick=()=>{$("#tPaint").value=String(m);renderBudget(c)};box.append(x)};
@@ -252,6 +251,7 @@ function renderTree(opts={}){if(!TREE){$("#treeNote").textContent="Дерево 
  const ascs=TREE.classes.find(c=>c.id===treeCls)?.ascs||[];
  ascs.forEach(o=>as.append(new Option(o.name,o.id)));
  if(!ascs.some(o=>o.id===treeAsc))treeAsc="";as.value=treeAsc;
+ $("#tTotal").value=b.tree.total||"";$("#tTotal").disabled=GEM_VAR>=0;$("#tInfo").textContent="";$("#tUndo").disabled=GEM_VAR>=0||HIST_BUILD!==b.id||!TREE_HIST.length;
  WS={...(src.ws||{})};allocSet=new Set((src.nodes||[]).filter(vis));allocSet.add(startId());const af=ascStartId();if(af)allocSet.add(af);{const cc=countTree([...allocSet],treeCls,treeAsc,WS);if(cc)renderBudget(cc)}
  $("#tTotal").value=b.tree.total||"";
  buildView();
@@ -259,14 +259,14 @@ function renderTree(opts={}){if(!TREE){$("#treeNote").textContent="Дерево 
  queueDraw();
  const v=TREE_VER?`Патч данных: ${TREE_VER.patch}. `:"";
  $("#treeNote").textContent=`${v}Колесо: масштаб, перетаскивание: сдвиг, клик по узлу: выбрать или снять.`}
-function commitTree(){const b=B();b.tree.nodes=[...allocSet];b.tree.cls=treeCls;b.tree.asc=treeAsc;b.tree.ws={...WS};save();queueDraw();
+function commitTree(){const b=B();for(const map of [b.tree.attr,b.tree.variants])if(map)for(const id of Object.keys(map))if(!allocSet.has(id))delete map[id];buildView();b.tree.nodes=[...allocSet];b.tree.cls=treeCls;b.tree.asc=treeAsc;b.tree.ws={...WS};save();queueDraw();
  const c=countTree([...allocSet],treeCls,treeAsc,WS);$("#tInfo").textContent=c?`Пассивные ${c.main} (основа ${c.base}, набор I ${c.set1}, набор II ${c.set2}), асценданси ${c.asc}`:"";if(c)renderBudget(c);renderOverview()}
 // Клик по узлу: правила выбора из движка (как в Path of Building): путь к узлу, снятие с пересчётом зависимостей
 function toggleNode(id){if(GEM_VAR>=0){flash("Стадия только для просмотра: выберите «Текущий билд», чтобы менять дерево");return}if(!vis(id))return;const start=startId(),af=ascStartId();$("#tMsg").textContent="";
  if(id===start){$("#tMsg").textContent="Стартовый узел выбран по классу";return}
  if(id===af){$("#tMsg").textContent="Стартовый узел асценданси выбран автоматически";return}
  const sNum=Number(start);
- const cur={allocated:[...allocSet].map(Number),weaponSets:Object.fromEntries(Object.entries(WS).map(([k,v])=>[Number(k),v]))};
+ const cur={...treeChoices(),allocated:[...allocSet].map(Number),weaponSets:Object.fromEntries(Object.entries(WS).map(([k,v])=>[Number(k),v]))};
  const graph=CORE.buildTreeGraph(DATAX,sNum,new Set(cur.allocated));
  const paint=Number($("#tPaint").value)||0;
  const out=CORE.allocationOutcome(DATAX,sNum,cur,Number(id),paint,graph);
@@ -286,4 +286,4 @@ $("#tAsc").onchange=e=>{if(stageLocked())return;pushHist();treeAsc=e.target.valu
  for(const id of [...allocSet])if(TREE.nodes[id]?.a&&TREE.nodes[id].a!==treeAsc){allocSet.delete(id);delete WS[id]}
  const af=ascStartId();if(af)allocSet.add(af);commitTree();if(af)fitTo(af,4000)};
 $("#tReset").onclick=()=>{if(stageLocked())return;pushHist();WS={};allocSet=new Set([startId()]);const af=ascStartId();if(af)allocSet.add(af);commitTree()};
-$("#tTotal").oninput=e=>{B().tree.total=+e.target.value||0;save()};
+$("#tTotal").oninput=e=>{if(stageLocked())return;B().tree.total=Math.max(0,+e.target.value||0);save();renderBudget(countTree([...allocSet],treeCls,treeAsc,WS))};

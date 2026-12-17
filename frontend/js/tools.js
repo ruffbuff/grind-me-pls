@@ -1,6 +1,6 @@
 // ---------- Инструменты ----------
 function calc(){const v=id=>+$("#"+id).value||0;
-  $("#dpsOut").textContent=Math.round(v("hit")*v("aps")*(1+Math.min(v("cc"),100)/100*v("cb")/100)).toLocaleString("ru")+" DPS"}
+  $("#dpsOut").textContent=Math.round(Math.max(0,v("hit"))*Math.max(0,v("aps"))*(1+Math.max(0,Math.min(v("cc"),100))/100*Math.max(0,v("cb"))/100)).toLocaleString("ru")+" DPS"}
 $$("#hit,#aps,#cc,#cb").forEach(i=>i.oninput=calc);
 // Two sources. "ggg": the official currency exchange (last full hour, every traded pair) priced in Exalted Orbs
 // through direct pairs or via Divine. "ninja": poe.ninja overview. Both return {at,league,src,primary,lines}.
@@ -41,9 +41,12 @@ async function loadPrices(force){const src=priceSrc();let c=null;try{c=JSON.pars
 // Цены: каждая валюта картинкой, сумма в выбранной базе (по умолчанию Divine). Пересчёт: цена валюты / цена базы в основной валюте.
 const PRICE_BASE_KEY="poe2h_pricebase";
 function fmtPrice(x){if(!isFinite(x)||x<=0)return"—";if(x>=100)return Math.round(x).toLocaleString("ru");if(x>=1)return x.toFixed(2);if(x>=0.01)return x.toFixed(3);return"1 / "+Math.round(1/x)}
+function selectedPriceBase(d){
+ return d.lines.find(l=>l.id===localStorage.getItem(PRICE_BASE_KEY)&&l.price>0)||d.lines.find(l=>(l.id==="divine"||l.id===CX_DIV)&&l.price>0)||null;
+}
 function renderPriceCards(d){const t=$("#priceTable");t.textContent="";
  const isDiv=l=>l.id==="divine"||l.id===CX_DIV,isChaos=l=>l.id==="chaos"||l.id===CX_CHAOS;
- const base=d.lines.find(l=>l.id===localStorage.getItem(PRICE_BASE_KEY))||d.lines.find(isDiv)||null;
+ const base=selectedPriceBase(d);
  const bar=$("#priceBase");bar.textContent="";bar.append(el("span","Считать в:","wsLbl"));
  const top=[...d.lines].sort((a,b)=>b.volume-a.volume).slice(0,8);
  const pick=[...new Set([d.lines.find(isDiv),d.lines.find(isChaos),...top].filter(Boolean))].slice(0,8);

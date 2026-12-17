@@ -55,12 +55,12 @@ function renderCraft(){renderCraftBasesList();renderCraftSel();renderCraftMods()
 function renderTarget(all){const box=$("#cTarget"),out=$("#cOdds");box.textContent="";
  if(!TARGET.length){box.append(el("small","Отметьте семейства модов в списках: здесь появится оценка числа попыток."));out.textContent="";return}
  all=all||(CBASE?{prefix:craftFamilies(CBASE,CILVL,"prefix"),suffix:craftFamilies(CBASE,CILVL,"suffix")}:{prefix:[],suffix:[]});
- const N=+$("#cN").value||1;
- TARGET.forEach((t,i)=>{const n=(all[t.gen]||[]).length,p=n?1/n:0;const r=el("div","","trow");
-  r.append(el("span",`${t.gen==="prefix"?"Префикс":"Суффикс"} · ${t.text}`),el("small",`≈ 1 из ${n||"?"} за мод`),el("small",`за ${N} попыток ≈ ${((1-(1-p)**N)*100).toFixed(0)}%`));
+ const N=Math.max(1,Math.floor(+$("#cN").value||1));
+ TARGET.forEach((t,i)=>{const pool=all[t.gen]||[],family=pool.find(f=>f.grp===t.grp),n=pool.length,p=n?1/n:0;const r=el("div","","trow");
+  if(!family)r.append(el("span",t.text),el("small","Недоступно на этом уровне предмета"));else r.append(el("span",`${t.gen==="prefix"?"Префикс":"Суффикс"} · ${family.top.text||family.top.name}`),el("small",`≈ 1 из ${n||"?"} за мод`),el("small",`за ${N} попыток ≈ ${((1-(1-p)**N)*100).toFixed(0)}%`));
   const x=el("button","Убрать");x.onclick=()=>{TARGET.splice(i,1);renderCraftMods()};r.append(x);box.append(r)});
  out.textContent="Это грубая оценка: настоящие веса модов в PoE2 скрыты (в данных игры их нет), здесь все семейства считаются равными. На деле частые моды (жизнь, сопротивления) выпадают чаще, редкие и высокие тиры — реже."}
-$("#cFind").oninput=renderCraftBasesList;$("#cFilter").oninput=renderCraftMods;$("#cN").oninput=renderTarget;
+$("#cFind").oninput=renderCraftBasesList;$("#cFilter").oninput=renderCraftMods;$("#cN").oninput=()=>renderTarget();
 
 // ---------- Разбор предмета из игры (Ctrl+C) ----------
 function parseItem(text){const blocks=String(text||"").split(/\n\s*-{4,}\s*\n/).map(b=>b.trim()).filter(Boolean);

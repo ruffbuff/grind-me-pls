@@ -27,13 +27,13 @@
      <button id="addOwn">Свой билд (импорт)</button>
      <button id="addScratch">Билд с нуля</button>
      <button id="addForeign">Чужой билд (импорт)</button>
-     <button id="bpImport">Файл .build (Build Planner)</button>
+     <button id="bpImport">Build Planner · .build или ZIP</button>
      <button id="bpFolder">Папка игры (все стадии)</button>
      <button id="importJson">Файл билда (JSON)</button>
      <button disabled title="Появится позже">От создателей (скоро)</button>
     </div>
    </details>
-   <input type="file" id="bpFile" accept=".build,.json" hidden>
+   <input type="file" id="bpFile" multiple accept=".build,.zip,.json" hidden>
    <input type="file" id="fileJson" accept=".json" hidden>
   </div>
  </aside>
@@ -121,6 +121,7 @@
      <select id="tClass" aria-label="Класс"></select>
      <select id="tAsc" aria-label="Асценданси"></select>
      <label class="inl">Лимит очков основы <input id="tTotal" type="number" min="0" placeholder="123"></label>
+     <button id="openPassives">Поиск и свойства</button>
      <button id="tUndo" disabled title="Отменить последнее действие (Ctrl+Z)">↶ Отменить</button>
      <button id="tReset">Сбросить узлы</button>
      <select id="tPaint" hidden aria-label="Набор оружия для выбора узлов"><option value="0">Выбор: основа</option><option value="1">Выбор: набор оружия 1</option><option value="2">Выбор: набор оружия 2</option></select>
@@ -290,7 +291,8 @@
  <div class="row"><button id="clear">Очистить слот</button><button id="close">Закрыть</button></div>
 </div></dialog>
 
-<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><select id="guideLinks" aria-label="Примеры билдов"><option value="">Вставить код или выбрать гайд…</option></select><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><textarea hidden id="guideText" rows="5" placeholder="Текст выбранного варианта гайда (по желанию)" aria-label="Текст гайда"></textarea><div id="plannerOptions" hidden><label>Профиль <select id="plannerProfile"></select></label><label>Камни <select id="plannerStep"></select></label></div><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
+<dialog id="passivesPanel"><div><div class="row"><input id="passiveQuery" type="search" placeholder="Название, свойство или ID узла" aria-label="Поиск узлов"><button id="closePassives">Закрыть</button></div><div id="passiveResults"></div></div></dialog>
+<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><textarea hidden id="guideText" rows="5" placeholder="Текст выбранного варианта гайда (по желанию)" aria-label="Текст гайда"></textarea><div id="plannerOptions" hidden><label>Профиль <select id="plannerProfile"></select></label><label>Камни <select id="plannerStep"></select></label></div><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
 
 <script src="js/core.js"></script>
 <script src="js/builds.js"></script>
@@ -299,12 +301,14 @@
 <script src="js/equipment.js"></script>
 <script src="js/gems.js"></script>
 <script src="js/tree.js"></script>
+<script src="js/tree-panel.js"></script>
 <script src="js/notes.js"></script>
 <script src="js/craft.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/castles.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/agent.js"></script>
+<script src="vendor/fflate.js"></script>
 <script src="js/buildplanner.js"></script>
 <script src="js/tooltips.js"></script>
 <script src="js/main.js"></script>

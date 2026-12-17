@@ -13,7 +13,7 @@ function gemLines(){return (gemSrc()||"").split("\n").map(l=>l.trim()).filter(Bo
 function renderGems(){const g=$("#gview");g.textContent="";
  const vars=B().variants||[];if(GEM_VAR>=vars.length)GEM_VAR=-1;
  const bar=el("div","","stageBar");g.append(bar);stageSwitch(bar,renderGems);
- const lines=gemLines();const ro=GEM_VAR>=0;
+ const lines=gemLines();const ro=GEM_VAR>=0;$("#gems").readOnly=ro;if($("#gems").value!==gemSrc())$("#gems").value=gemSrc()||"";
  if(!lines.length){g.append(el("small","Пока нет сетапов. Найдите камень выше и добавьте его: «+ сетап» или «+ в строку»."));return}
  const top=el("div","","gtop");top.append(el("b",`Сетапов: ${lines.length}`));
  if(B().source)top.append(el("span","Источник: "+(SRC_RU[B().source]||""),"tag"));
@@ -44,7 +44,7 @@ $("#gsearch").oninput=e=>{const q=e.target.value.trim().toLowerCase(),f=$("#gfou
  GEMS.filter(g=>g.name.toLowerCase().includes(q)).slice(0,30).forEach(g=>{const row=el("div","","gres");
   gemHover(row,g.name);row.append(pic(g.icon));const t=el("div","","gtitle");t.append(el("b",g.name),el("small",gemMeta(g)));row.append(t);
   const a=el("button","+ сетап");a.onclick=()=>addGem(g.name,false);const b=el("button","+ в строку");b.onclick=()=>addGem(g.name,true);row.append(a,b);f.append(row)})};
-function addGem(name,toLast){const t=$("#gems");let lines=t.value.split("\n");
+function addGem(name,toLast){if(GEM_VAR>=0)return flash("Чтобы добавить камень, выберите «Текущий билд»");const t=$("#gems");let lines=t.value.split("\n");
  if(toLast&&lines.some(l=>l.trim())){let i=lines.length-1;while(i>0&&!lines[i].trim())i--;lines[i]=lines[i].trim()+" + "+name}
  else lines=[...lines.filter(l=>l.trim()),name];
  t.value=lines.join("\n");B().gems=t.value;save();renderGems();renderOverview()}
@@ -52,7 +52,15 @@ $("#gems").oninput=e=>{B().gems=e.target.value;save();renderGems();renderOvervie
 
 // ---------- Этапы прокачки ----------
 function renderStages(){const box=$("#stages");box.textContent="";
- if(!B().stages.length){box.append(el("small","Этапов пока нет. Импорт из Build Planner их не содержит: добавьте свои, например «уровень 12 — первые пассивки класса»."))}
+ if(B().variants?.length){
+  box.append(el("h3","Стадии из импорта"));
+  B().variants.forEach((v,i)=>{const row=el("div","","row");row.append(el("b",v.name));
+   for(const [tab,title] of [["tree","Дерево"],["gems","Камни"],["slots","Снаряжение"]]){
+    const button=el("button",title);button.onclick=()=>{GEM_VAR=i;setTab(tab)};row.append(button)
+   }box.append(row)});
+  box.append(el("h3","Свои этапы"));
+ }
+ if(!B().stages.length)box.append(el("small","Добавьте задачу для нужного уровня персонажа."));
  B().stages.forEach((st,i)=>{const r=el("div","","stage");
   const lv=el("input");lv.type="number";lv.placeholder="ур.";lv.value=st.lvl||"";lv.title="Уровень персонажа";lv.setAttribute("aria-label","Уровень персонажа");
   const tx=el("input");tx.placeholder="Что сделать на этом этапе";tx.setAttribute("aria-label","Что сделать на этом этапе");tx.value=st.text||"";

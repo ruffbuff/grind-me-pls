@@ -2,7 +2,7 @@
 function setView(v){S.view=v;$$(".view").forEach(x=>x.classList.toggle("on",x.id==="view-"+v));$$(".nv").forEach(x=>x.classList.toggle("on",x.dataset.view===v));
  if(v==="tools")renderTools();if(v==="craft")renderCraft();if(v==="data")renderData();if(v==="settings")renderSettings();save()}
 function setTab(t){S.tab=t;$$("#subnav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===t));$$(".tab").forEach(x=>x.classList.toggle("on",x.id==="tab-"+t));
- if(t==="tree")renderTree({fit:true});save()}
+ if(t==="gems")renderGems();if(t==="slots")renderSlots();if(t==="tree")renderTree({fit:true});save()}
 $$(".nv").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $$("#subnav button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $("#toggleSide").onclick=()=>$("#side").classList.toggle("on");

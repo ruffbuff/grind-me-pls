@@ -12,14 +12,20 @@ function vis2(id,asc){const n=TREE.nodes[id];return !!n&&(!n.a||n.a===asc)}
 const TOOLS=[
  {name:"search_items",description:"Поиск предмета в локальной базе RePoE (название на английском). До 10 совпадений.",params:{query:{type:"string"}},required:["query"],
   run:({query})=>DB.filter(d=>d.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,10).map(d=>({name:d.name,unique:d.unique,class:d.cls}))},
- {name:"search_gems",description:"Поиск камня (умения или поддержки) в локальной базе RePoE.",params:{query:{type:"string"}},required:["query"],
-  run:({query})=>GEMS.filter(g=>g.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,10).map(g=>g.name)},
+ {name:"search_gems",description:"Поиск камня по английскому названию. Для точного совпадения доступны описание из игры, тип, теги и требования.",params:{query:{type:"string"}},required:["query"],
+  run:async({query})=>{
+   const q=String(query||"").trim().toLowerCase();if(!q)return [];
+   await loadGemData();
+   const g=GEMDATA?.gems[GEM_NAME?.get(q)];
+   if(g)return [{name:g.name,kind:g.kind,tags:g.tags,description:g.description,requirements:g.req,weapon:g.weaponRequirement,max_level:g.maxLevel}];
+   return [...new Set([...GEMS.map(g=>g.name),...Object.values(GEMDATA?.gems||{}).map(g=>g.name)])].filter(n=>n&&n.toLowerCase().includes(q)).slice(0,10);
+  }},
  {name:"find_tree_node",description:"Поиск узла дерева пассивок по названию (видимые узлы текущего билда). Возвращает тип, эффекты и выбран ли узел.",params:{query:{type:"string"}},required:["query"],
   run:({query})=>{if(!TREE)return{error:"дерево не загружено"};const b=B(),q=String(query).toLowerCase();
    return Object.entries(TREE.nodes).filter(([id,n])=>(!n.a||n.a===b.tree.asc)&&n.n.toLowerCase().includes(q)).slice(0,10)
     .map(([id,n])=>({id,name:n.n,kind:n.k,stats:n.st,allocated:b.tree.nodes.includes(id)}))}},
- {name:"get_prices",description:"Цены валют за текущую лигу (официальная биржа GGG за последний час или poe.ninja, по настройке), в основной валюте primary. query необязателен.",params:{query:{type:"string"}},required:[],
-  run:async({query})=>{const d=await loadPrices(false);return{source:d.src==="ggg"?"GGG currency exchange, last hour":"poe.ninja",primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,volume:Math.round(l.volume)}))}}},
+ {name:"get_prices",description:"Цены валют за текущую лигу (официальная биржа GGG за последний час или poe.ninja, по настройке), price и volume в валюте биржи primary, price_in_display_currency в выбранной в интерфейсе display_currency. query необязателен.",params:{query:{type:"string"}},required:[],
+  run:async({query})=>{const d=await loadPrices(false),base=selectedPriceBase(d);return{league:d.league,hour_utc:d.hour?new Date(d.hour).toISOString():undefined,display_currency:base?.name||d.primary,source:d.src==="ggg"?"GGG currency exchange, last hour":"poe.ninja",primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,price_in_display_currency:l.price/(base?.price||1),volume:Math.round(l.volume)}))}}},
  {name:"search_mods",description:"Семейства модов, которые могут выпасть на основе при данном уровне предмета: лучший доступный тир, число тиров. Настоящие веса модов PoE2 скрыты, поэтому точных шансов нет: estimate_pct — грубая оценка при равных весах семейств. gen: prefix или suffix, необязательно.",params:{base:{type:"string"},ilvl:{type:"number"},gen:{type:"string"}},required:["base","ilvl"],
   run:({base,ilvl,gen})=>{const b=baseByName(base)||BASES.find(x=>x.name.toLowerCase().includes(String(base).toLowerCase()));if(!b)return{error:"база не найдена"};
    if(!MODS.length)return{error:"моды ещё не загружены"};
@@ -29,29 +35,31 @@ const TOOLS=[
  {name:"parse_item",description:"Разбор текста предмета, скопированного в игре (Ctrl+C): редкость, основа, уровень, моды.",params:{text:{type:"string"}},required:["text"],run:({text})=>parseItem(text)},
   {name:"build_summary",description:"Сводка открытого билда: название, класс, ассенданси, очки, узлы, камни, снаряжение, заметки. Вызывай, когда нужен полный обзор билда.",params:{},required:[],
   run:()=>{const b=B();const st=TREE?TREE.starts[b.tree.cls]:null;const counts=TREE?countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws):null;
-   return{name:b.name,guide:guideContext(b),level:b.level||null,class:TREE?.classes.find(c=>c.id===b.tree.cls)?.name||"",ascendancy:b.tree.asc||"нет",
-    points_total:b.tree.total??null,points_total_note:b.tree.total==null?"не задано (в файле Build Planner нет общего числа очков)":undefined,points_spent:counts?counts.main:null,asc_points_spent:counts?counts.asc:null,
+   return{name:b.name,viewed_stage:agentStage(b),guide:guideContext(b),level:b.level||null,class:TREE?.classes.find(c=>c.id===b.tree.cls)?.name||"",ascendancy:b.tree.asc||"нет",
+    points_total:b.tree.total??null,points_total_note:b.tree.total==null?"не задано (в файле Build Planner нет общего числа очков)":undefined,points_spent:counts?counts.base:null,asc_points_spent:counts?counts.asc:null,
     gems:(b.gems||"").split("\n").filter(l=>l.trim()),
     equipment:Object.entries(b.items).map(([s,it])=>({slot:s,item:it.name})),
     slot_hints:b.slotHints||{},notes:(b.notes||"").slice(0,800),stages:b.stages||[]}}},
  {name:"suggest_tree_nodes",description:"Подбор узлов дерева для свободных очков: узлы, соединённые с уже выбранными, отсортированные по совпадению с целью (focus: ключевые слова вроде life, cold, spell, crit, minion) и по типу (кейстоун, нотабл важнее малого узла). Возвращает названия и эффекты.",params:{focus:{type:"string"},count:{type:"number"}},required:["focus"],
-  run:({focus,count})=>{if(!TREE)return{error:"дерево не загружено"};const b=B();const n=Math.min(+count||5,15);
+  run:({focus,count})=>{if(!TREE)return{error:"дерево не загружено"};const b=B();const n=Math.max(1,Math.min(Math.floor(+count||5),15));
    const alloc=new Set((b.tree.nodes||[]).map(String));const st=TREE.starts[b.tree.cls];alloc.add(String(st));
    const words=String(focus||"").toLowerCase().split(/[\s,]+/).filter(w=>w.length>=3);
    const kindW={keystone:3,notable:2,jewel:1,normal:0.5,mastery:0,attribute:0.5};
    const cands=new Set();for(const a of alloc)for(const x of ADJ.get(a)||[])if(!alloc.has(x)&&vis2(x,b.tree.asc))cands.add(x);
-   const scored=[...cands].map(id=>{const nd=TREE.nodes[id];const text=(nd.n+" "+nd.st).toLowerCase();
+   const cur={allocated:[...alloc].map(Number),weaponSets:b.tree.ws||{},variantChoices:b.tree.variants||{},attributeChoices:b.tree.attr||{}};
+   const graph=CORE.buildTreeGraph(DATAX,Number(st),new Set(cur.allocated));
+   const scored=[...cands].filter(id=>CORE.allocationOutcome(DATAX,Number(st),cur,Number(id),0,graph)?.add?.length===1).map(id=>{const nd=TREE.nodes[id];const text=(nd.n+" "+nd.st).toLowerCase();
      const hits=words.filter(w=>text.includes(w)).length;
      return{id,name:nd.n,kind:nd.k,stats:nd.st.split("\n").slice(0,4),score:hits*2+(kindW[nd.k]||0),hits}})
     .filter(x=>x.name&&x.score>0).sort((a,b)=>b.score-a.score).slice(0,n);
-   return{focus,points_left:b.tree.total?Math.max(0,b.tree.total-(countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws)?.main||0)):"не задано",
+   return{focus,points_left:b.tree.total?Math.max(0,b.tree.total-(countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws)?.base||0)):"не задано",
     candidates:scored,note:scored.length?"Выбирай из кандидатов, объясни почему; не выдумывай узлы, которых нет в списке.":"Подходящих узлов рядом нет: уточни цель или проверь ветку."}}},
  {name:"get_data_status",description:"Версии и время загрузки данных: база RePoE, дерево, цены.",params:{},required:[],
   run:()=>{let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}return{repoe:MAN.repoe||null,tree:TREE_VER?{patch:TREE_VER.patch,built:TREE_VER.built}:null,prices_at:pr?new Date(pr.at).toISOString():null,items:DB.length,gems:GEMS.length}}},
  {name:"calc_dps",description:"DPS по формуле приложения: удар × скорость × (1 + шанс крита × бонус крит. урона).",params:{hit:{type:"number"},aps:{type:"number"},crit_chance_pct:{type:"number"},crit_bonus_pct:{type:"number"}},required:["hit","aps","crit_chance_pct","crit_bonus_pct"],
-  run:a=>({dps:Math.round(a.hit*a.aps*(1+Math.min(a.crit_chance_pct,100)/100*a.crit_bonus_pct/100))})},
+  run:a=>![a.hit,a.aps,a.crit_chance_pct,a.crit_bonus_pct].every(v=>Number.isFinite(v)&&v>=0)||a.crit_chance_pct>100?{error:"Проверьте значения DPS и шанс крита от 0 до 100"}:({dps:Math.round(a.hit*a.aps*(1+Math.min(a.crit_chance_pct,100)/100*a.crit_bonus_pct/100))})},
  {name:"calc_craft",description:"Ожидаемое число попыток крафта по шансу за попытку (%) и числу попыток по карману.",params:{chance_pct:{type:"number"},attempts:{type:"number"}},required:["chance_pct","attempts"],
-  run:a=>{const p=Math.min(a.chance_pct/100,1);return p>0?{expected_attempts:+(1/p).toFixed(1),chance_to_succeed_pct:+((1-(1-p)**a.attempts)*100).toFixed(0)}:{error:"chance_pct must be > 0"}}}
+  run:a=>{if(!Number.isFinite(a.chance_pct)||a.chance_pct<=0||a.chance_pct>100||!Number.isSafeInteger(a.attempts)||a.attempts<1)return{error:"Нужен шанс от 0 (не включая) до 100% и целое число попыток от 1"};const p=a.chance_pct/100;return p>0?{expected_attempts:+(1/p).toFixed(1),chance_to_succeed_pct:+((1-(1-p)**a.attempts)*100).toFixed(0)}:{error:"chance_pct must be > 0"}}}
 ];
 async function runTool(name,input){const t=TOOLS.find(x=>x.name===name);if(!t)return{error:"unknown tool "+name};try{return await t.run(input||{})}catch(e){return{error:e.message}}}
 function say(text,cls="",links=[]){const d=document.createElement("div");d.className="msg "+cls;d.textContent=text;
@@ -118,6 +126,11 @@ function saveChat(){history=history.slice(-HIST_MAX);DS.set("chat",history).catc
 $("#newChat").onclick=()=>{if(busy)return;$("#compareGuide").value="";history=[];saveChat();$("#log").textContent="";say("Новый диалог.");usage={in:0,out:0};$("#usage").textContent=""};
 // What the model gets about the open build: the readable parts, not the raw stored JSON
 // (stage copies, full item texts and ids would cost tokens and say little)
+function agentStage(b){
+ const v=b===B()?b.variants?.[GEM_VAR]:null;
+ if(!v)return undefined;
+ return {name:v.name,scope:"Импортированная стадия для просмотра, отдельно от текущего билда",gems:v.gems,slot_hints:v.slotHints,passives:countTree(v.nodes||[],v.cls,v.asc,v.ws)};
+}
 function guideContext(b){
  if(!b.link)return undefined;
  try{const p=plannerLink(b.link);if(!p)return undefined;
@@ -129,7 +142,7 @@ function buildContext(b){const c=TREE&&TREE.classes.find(x=>x.id===b.tree.cls);c
  const items=Object.fromEntries(Object.entries(b.items||{}).map(([s,it])=>{const p=it.text?parseItem(it.text):null;
   return[s,p?{name:it.name,base:p.base!==it.name?p.base:undefined,rarity:p.rarity||undefined,mods:p.mods.slice(0,12)}:{name:it.name,base:it.plannerBase,stats:it.plannerStats}]}));
  const notables=(b.tree.nodes||[]).map(id=>TREE&&TREE.nodes[id]).filter(n=>n&&/notable|keystone/i.test(n.k)).map(n=>n.n);
- return{name:b.name,guide:guideContext(b),class:c?.name||"",ascendancy:a?.name||"",level:b.level||null,passives:t?{spent:t.main,ascendancy:t.asc,weapon_set_1:t.set1,weapon_set_2:t.set2}:null,
+ return{name:b.name,viewed_stage:agentStage(b),guide:guideContext(b),class:c?.name||"",ascendancy:a?.name||"",level:b.level||null,passives:t?{spent:t.base,ascendancy:t.asc,weapon_set_1:t.set1,weapon_set_2:t.set2}:null,
   keystones_and_notables:notables,gems:(b.gems||"").split("\n").filter(l=>l.trim()),items,
   slot_hints:Object.keys(b.slotHints||{}).length?b.slotHints:undefined,notes:(b.notes||"").slice(0,1500)||undefined,
   stages:(b.variants||[]).map(v=>v.name)}}

@@ -1,0 +1,50 @@
+const {chromium}=require('playwright-core'),fs=require('fs'),http=require('http'),assert=require('assert/strict');
+(async()=>{
+const desktop=process.argv.includes('--desktop');
+const srv=http.createServer((req,res)=>{
+ let path='frontend'+new URL(req.url,'http://localhost').pathname;
+ if(path.endsWith('/'))path+='index.html';
+ res.setHeader('content-type',({'js':'text/javascript','css':'text/css','html':'text/html','json':'application/json','png':'image/png'})[path.split('.').pop()]||'application/octet-stream');
+ fs.createReadStream(path).on('error',()=>{res.statusCode=404;res.end()}).pipe(res);
+});
+if(!desktop)await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+const br=desktop?await chromium.connectOverCDP('http://127.0.0.1:19466'):await chromium.launch({channel:'chrome',headless:true});
+const p=desktop?br.contexts()[0].pages()[0]:await br.newPage({viewport:{width:1280,height:820}});
+console.log('url',p.url());let errors=[];
+p.on('pageerror',e=>{errors.push(e.message);console.log('error',e.stack.slice(0,400))});
+p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_FAILED'))console.log(m.text().slice(0,130))});
+if(!desktop){await p.route('https://**/*',r=>r.abort());await p.goto('http://127.0.0.1:'+srv.address().port)}else{assert.equal(await p.evaluate(()=>window.__TAURI__.app.getIdentifier()),'local.poe2helper.qa30');await p.reload()}
+await p.waitForFunction(()=>window.document.querySelector('#tClass').options.length>0,null,{timeout:25000});
+const result=await p.evaluate(async()=>{
+ const check=(v,msg)=>{if(!v)throw Error(msg)};
+ for(const view of ['settings','craft','tools','data','build'])setView(view);
+ for(const t of ['overview','slots','gems','stages','notes','tree'])setTab(t);
+ const attr=Object.values(DATAX.nodes).find(n=>n.isAttribute&&n.options?.length&&vis(String(n.skill)));
+ const id=String(attr.skill);
+ B().tree.nodes=[id];renderTree();$('#openPassives').click();
+ const sel=$('#passiveResults select');check(sel,'no attr');sel.value='dex';sel.onchange();check(B().tree.attr[id]==='dex','attr');
+ $('#passiveQuery').value='cold';showPassivePanel();check($('#passiveResults button'),'search');$('#closePassives').click();
+ undoTree();check(!B().tree.attr[id],'undo failed');
+ const key=Object.keys(STR2SKILL)[0],j={name:'QA',skills:[{id:'Metadata/Items/Gems/SkillGemIceNova'}],passives:[{id:key,weapon_set:1}]};
+ const bytes=fflate.zipSync(Object.fromEntries(['Act 1','Act 2','Act 10'].map(x=>['nested/'+x+' - QA.build',fflate.strToU8(JSON.stringify(j))])));
+ await importBuildFiles([new File([bytes],'qa.zip')]);check(B().variants.length===3&&B().variants[2].name==='Act 10','stages');
+ check(toBuildJson(B()).passives[0].weapon_set===1,'weapon set');
+ let failed=false;try{readBuildArchive(new Uint8Array([0,2]))}catch{failed=true}check(failed,'bad zip');
+ setTab('tree');GEM_VAR=0;renderTree();check($('#tTotal').disabled,'readonly');GEM_VAR=-1;renderTree();
+ setTab("stages");check($("#stages button"),"stage link");
+ $("#stages button").click();check(GEM_VAR===0&&S.tab==="tree","go to stage");
+ setTab("gems");check($("#gems").readOnly,"stage text should be locked");
+ const before=B().gems;addGem("Fireball",false);check(before===B().gems,"stage edit");
+ check(buildContext(B()).viewed_stage.name==="Act 1","agent stage");
+ GEM_VAR=-1;setTab("gems");check(!$("#gems").readOnly,"unlock gems");
+ const gem=(await runTool("search_gems",{query:"Ice Nova"}))[0];check(gem.description&&gem.tags.length,"gem details");
+ check((await runTool("calc_craft",{chance_pct:20,attempts:-1})).error,"negative attempts");
+ check((await runTool("calc_craft",{chance_pct:20,attempts:3})).chance_to_succeed_pct===49,"craft chance");
+ check((await runTool("calc_dps",{hit:100,aps:2,crit_chance_pct:20,crit_bonus_pct:50})).dps===220,"DPS");
+ check((await runTool("suggest_tree_nodes",{focus:"cold"})).candidates,"node suggestions");
+ setTab("tree");
+ return [TREE.classes.length,Object.keys(TREE.nodes).length,B().gems,B().variants.length,document.documentElement.scrollWidth,innerWidth];
+});
+console.log(result);await p.waitForTimeout(600);if(process.env.POE_TEST_SCREENSHOT)await p.screenshot({path:process.env.POE_TEST_SCREENSHOT});assert.equal(errors.length,0);
+if(!desktop)await br.close();srv.close();process.exit()
+})().catch(e=>{console.error(e);process.exit(1)})

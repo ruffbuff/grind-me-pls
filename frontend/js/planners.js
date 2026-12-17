@@ -135,10 +135,7 @@ async function importLinkOrCode(raw,group){
  return maxrollBuild(pendingPlanner,$('#plannerProfile').value,$('#plannerStep').value,link.url,group,bases);
 }
 function initPlannerLinks(){
- const select=$('#guideLinks');
- GUIDE_LINKS.forEach(([name,url])=>select.add(new Option((url.includes('maxroll.gg')?'Maxroll · ':'Mobalytics · ')+name,url)));
- select.onchange=()=>{$('#pobCode').value=select.value;updatePlannerInput()};
- $('#pobCode').oninput=()=>{select.value='';updatePlannerInput()};
+ $('#pobCode').oninput=updatePlannerInput;
  $('#plannerProfile').onchange=plannerSteps;
 }
 function updatePlannerInput(){
@@ -146,7 +143,7 @@ function updatePlannerInput(){
  try{const link=plannerLink($('#pobCode').value);
  if(link?.type==='guide'){
   $('#guideText').hidden=false;$('#impGo').textContent='Сохранить гайд';
-  $('#impStatus').textContent='Сохраним ссылку с вариантом и ваш текст. Дерево, камни и вещи с сайта не загружаются.';
+  $('#impStatus').textContent='Для импорта стадий скачайте ZIP и выберите «Build Planner». Здесь сохраняется только ссылка и текст.';
  }else if(link)$('#impGo').textContent='Загрузить профили';
  }catch(e){$('#impStatus').textContent=e.message}
 }
