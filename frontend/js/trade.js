@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s),api=window.__TAURI__,input=$("#input");
 let leagueName="";
 function refresh(){
- const it=parseItem(input.value),ok=!!it.rarity&&it.name!=="Предмет";
+ estimateItem(input.value,leagueName);const it=parseItem(input.value),ok=!!it.rarity&&it.name!=="Предмет";
  $("#name").textContent=ok?it.name:"Скопируйте вещь из игры";
  $("#scope").textContent=ok?tradeSearch(it,leagueName).what:"Наведите на предмет в игре и нажмите Ctrl+C, затем Alt+Shift+D.";
  $("#open").disabled=!ok;$("#error").textContent="";

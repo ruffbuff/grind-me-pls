@@ -97,7 +97,7 @@ function pobItems(d){const items={};const act=d.querySelector("Items")?.getAttri
 
 async function importPoB(raw,group){const d=await pobXml(await pobCodeFrom(raw));const h=d.querySelector("Build");
  const cn=h.getAttribute("className")||"",an=h.getAttribute("ascendClassName")||"",lvl=+h.getAttribute("level")||0;
- const b=blank([an&&an!=="None"?an:cn,lvl?"ур. "+lvl:""].filter(Boolean).join(", ")||"Импорт PoB",group);b.source="pob";
+ const b=blank([an&&an!=="None"?an:cn,lvl?"ур. "+lvl:""].filter(Boolean).join(", ")||"Импорт PoB",group);b.source="pob";b.pobXml=new XMLSerializer().serializeToString(d);
  if(lvl)b.level=lvl;
  b.gems=pobGems(d);b.items=pobItems(d);
  const notes=d.querySelector("Notes");if(notes&&notes.textContent.trim())b.notes=pobPlain(notes.textContent).trim();

@@ -1,0 +1,19 @@
+// Run from the repository with node tools/test-engine.cjs <engine directory>
+const {execFileSync}=require("node:child_process");
+const assert=require("node:assert/strict");
+const path=require("node:path");
+const cwd=path.resolve(process.argv[2]);
+const input="<PathOfBuilding2><Build targetVersion=\"0_1\" className=\"Witch\" level=\"70\" characterLevelAutoMode=\"false\" mainSocketGroup=\"1\"/><Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classInternalId=\"1\" ascendancyInternalId=\"\" nodes=\"\"/></Tree><Items activeItemSet=\"1\" weaponSet=\"1\"><Item id=\"1\">Rarity: RARE\nStorm Steps\nIron Greaves\nItem Level: 78\nImplicits: 0\n+85 to maximum Life\n+23% to Cold Resistance</Item><ItemSet id=\"1\" weaponSet=\"1\"><Slot name=\"Boots\" itemId=\"1\"/></ItemSet></Items><Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" includeInFullDPS=\"true\"><Gem nameSpec=\"Ice Nova\" enabled=\"true\" level=\"14\" quality=\"0\"/></Skill></SkillSet></Skills></PathOfBuilding2>";
+function calculate(xml){
+ return JSON.parse(execFileSync(path.join(cwd,"calc.exe"),[],{cwd,input:xml,encoding:"utf8",timeout:45000}));
+}
+const equipped=calculate(input);
+assert.equal(equipped.skill,"Ice Nova");
+assert.equal(equipped.items,1);
+assert.equal(equipped.Life,1024);
+assert.equal(equipped.ColdResist,-27);
+assert.ok(Math.abs(equipped.CombinedDPS-42.56)<0.001);
+const changed=calculate(input.replace("+23% to Cold Resistance","+17% to Cold Resistance"));
+assert.equal(changed.ColdResist,-33);
+assert.equal(changed.CombinedDPS,equipped.CombinedDPS);
+console.log("PoB fixture and resistance delta passed");

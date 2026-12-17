@@ -1,0 +1,115 @@
+/* Desktop density. Panels own their long lists; navigation stays in place. */
+:root{--accent:color-mix(in srgb,var(--gold) 10%,var(--panel));--pale:color-mix(in srgb,var(--panel) 64%,var(--bg))}
+body{font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+button,input,textarea,select{padding:5px 8px;min-width:0;border-radius:5px}
+button:not(:disabled):hover{background-color:var(--accent);border-color:var(--gold)}
+h2{font-size:16px}h3{font-size:13px}small{font-size:11.5px}
+.top{padding:4px 10px;gap:4px;min-height:40px}
+.side{width:clamp(170px,17vw,224px);flex-shrink:0;gap:10px;padding:10px}
+.shell:has(.agent.on) .side{width:170px}
+#content{padding:10px 12px;container-type:inline-size}
+.view.on,.tab.on{gap:9px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.view.on{flex:1;min-height:0}
+#view-build.on{display:flex;flex-direction:column}
+.subnav,.toolTabs{display:flex;gap:3px;flex-wrap:wrap;margin:0;padding:0 0 4px;border-bottom:1px solid var(--line);flex:none}
+.subnav button,.toolTabs button{background:transparent;padding:5px 10px;border:0;border-radius:5px;margin:0}
+.subnav button.on,.toolTabs button.on{background:var(--panel);color:var(--gold);box-shadow:inset 0 -2px var(--gold);font-weight:600}
+.card{padding:11px;gap:7px;min-width:0;border-radius:8px}
+.primary{background:var(--gold);color:var(--panel);font-weight:600}
+button.primary:not(:disabled):hover{background:var(--gold);filter:brightness(1.09)}
+.coverCard{grid-template-columns:104px 1fr;gap:14px}.coverArt{width:104px;height:104px}
+#bonusSummary{margin:5px 0;gap:5px}.bonusTile{padding:7px}.bonusTile b{font-size:17px}
+.sumRow{padding:6px 4px}.paramsCard label{margin-top:4px}
+#tab-slots.on{flex:1;min-height:0;grid-template-columns:minmax(0,1.9fr) minmax(238px,1fr);grid-template-rows:minmax(0,1fr);align-content:stretch}
+#tab-slots>.card{min-height:0;display:flex;flex-direction:column;overflow:auto}
+#tab-slots>.card:first-child{position:relative}
+#tab-slots h2{line-height:27px}
+.wsetBar{margin:0;position:absolute;right:10px;top:10px}
+#slots.paperdoll{flex:1;min-height:285px;width:100%;max-width:660px;grid-template-columns:1.35fr .87fr 1.35fr .87fr 1.35fr;grid-template-rows:1.05fr .86fr .86fr .94fr .82fr;gap:5px}
+#slots .pslot{min-width:0;min-height:0;overflow:hidden;padding:5px;box-shadow:none;border-radius:6px}
+#slots .pslot:not(.filled){background:var(--pale);border:1px dashed color-mix(in srgb,var(--dim) 52%,transparent)}
+#slots .pslot .plbl{color:var(--dim);font-size:10px;letter-spacing:.03em;overflow-wrap:anywhere}
+#slots .pslot.filled .pname,#slots .pslot .hintname{display:block;background:#10181ce6;color:#eee;font-size:11px;border-radius:3px}
+#slots .pslot.filled{padding-bottom:20px}
+#itemPaste{min-height:76px;height:clamp(80px,18vh,172px)}
+#itemOut{overflow:auto;min-height:50px;overflow-wrap:anywhere}
+#tradeHint,#estimate{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#estimate:not(:empty){border-left:3px solid var(--gold);padding:7px 10px;background:var(--accent)}
+#tab-gems.on{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+#tab-gems>.card{display:grid;grid-template-columns:minmax(260px,38%) minmax(0,1fr);gap:16px;grid-template-rows:minmax(0,1fr)}
+.catalog,.setups{min-width:0;min-height:0;display:flex;flex-direction:column;gap:7px}
+#gfound,#gview{max-height:none;min-height:0;overflow:auto;align-content:start;flex:1}
+.catalogRow{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;text-align:left;gap:6px;padding:6px;border:1px solid transparent;border-bottom-color:var(--line)}
+.catalogRow img{max-width:30px;max-height:30px}.catalogRow small,.catalogRow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.catalogRow b{font-weight:600}.gemAction{font-size:11px;color:var(--gold)}.gcard{padding:8px;gap:4px}
+.gtiles{grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:4px}
+.tab.tree.on{position:relative;flex:1;height:auto;min-height:220px;gap:5px}
+.treebar{gap:4px;padding:4px 6px;background:var(--panel);border:1px solid var(--line);border-radius:7px;font-size:12px}
+.treebar button,.treebar select,.treebar input{padding:4px 6px;height:27px}
+.stageBar{margin:0;gap:4px}.stageBar select{max-width:176px}
+.treebar #tTotal{width:45px}.treebar #tAsc{max-width:155px}
+#tUndo{font-size:18px;line-height:15px}
+#tInfo{display:none}#tMsg:empty{display:none}#tMsg{position:absolute;bottom:10px;left:8px;background:var(--panel);padding:5px;pointer-events:none}
+#tBudget{margin:0 0 0 auto;gap:3px;flex-wrap:nowrap}
+#tBudget .bSeg{min-width:0;display:flex;align-items:center;gap:5px;padding:3px 6px;white-space:nowrap;border-left:2px solid var(--c);height:27px}
+#tBudget .bSeg b{font-size:12px}#tBudget .bLbl{font-size:11px}
+#tBudget .on{background:var(--accent)}
+#treeCanvas{height:0;min-height:0;flex:1}
+#view-tools.on{grid-template-rows:auto minmax(0,1fr);align-content:stretch}
+.toolpage{min-height:0;min-width:0;overflow:auto;align-content:start}
+#tool-prices,#tool-castles,#tool-compare{display:flex;flex-direction:column}
+#tool-prices>.row,#tool-castles>.row{align-items:center}
+#priceQuery{max-width:400px}.priceBase{margin:0;gap:4px}.priceBase .wsBtn{padding:4px 7px;font-size:12px}
+#priceTable{flex:1;min-height:0;overflow:auto;display:grid;align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:0 14px}
+.pcard{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:1px 9px;padding:6px 3px;text-align:left;justify-items:start;align-items:center;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+.pcard .pcImg{width:30px;height:30px;grid-row:1/3;grid-column:1}.pcard .pcName,.pcard .pcVol{grid-column:2;font-size:12px}.pcard .pcName{grid-row:1}.pcard .pcVol{grid-row:2;font-size:11px}.pcard .pcVal,.pcard .pcUnit{grid-column:3;justify-self:end}.pcard .pcVal{grid-row:1;font-size:14px}.pcard .pcUnit{grid-row:2;font-size:11px}
+#cmpOut,#calcResult{overflow:auto;min-height:0}
+#tool-pob{grid-template-rows:auto auto auto minmax(0,1fr)}
+#calcLevel{width:55px}.calcGroup{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:6px;margin:7px 0 14px}
+#view-craft.on{grid-template-rows:auto minmax(0,1fr);align-content:stretch}
+#view-craft>.card{display:flex;align-items:center;gap:14px;padding:7px 10px}
+.craftWrap{grid-template-columns:clamp(190px,24%,305px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;min-height:0;align-items:stretch}
+.craftWrap>.card{min-height:0;gap:6px;padding:9px}
+.cBasesCard{grid-row:1/3;display:flex;flex-direction:column}
+#cBases{max-height:none;flex:1;align-content:start;grid-template-columns:minmax(0,1fr);gap:3px}
+#cBases .bcard{grid-template-columns:30px minmax(0,1fr);gap:1px 6px;padding:4px;align-items:center}
+#cBases img,#cBases .gicon{width:28px;height:28px;grid-row:1/3}
+.cModsCard{display:flex;flex-direction:column;overflow:auto}
+.cSel{display:flex;align-items:center;justify-content:space-between;margin:0}.cSelHead{grid-template-columns:34px 1fr;gap:6px}.cSelHead img,.cSelHead .gicon{width:32px;height:32px}
+.cCols{grid-template-columns:repeat(2,minmax(0,1fr));min-height:120px;gap:9px;flex:1}
+.cCols>div{display:flex;flex-direction:column;min-height:0}.cCols .modlist{max-height:none;flex:1;overflow:auto}
+.craftWrap .modrow{grid-template-columns:minmax(0,1fr) auto;gap:4px;font-size:12px;padding:5px;margin-bottom:2px;overflow-wrap:anywhere}
+.mrBar{display:none}.cTargetCard{grid-column:2;max-height:22vh;overflow:auto;grid-template-columns:auto 1fr}
+.cTargetCard>.row{justify-content:flex-end}.cTargetCard label{display:flex;align-items:center;gap:6px}#cN{width:68px}.cTargetList,#cOdds{grid-column:1/-1;margin:0}
+#view-settings.on{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;align-content:start}
+#view-settings>.card:last-child{grid-column:2;grid-row:1/3;align-self:start}
+#view-settings label,#view-settings .row{min-width:0}#view-settings input,#view-settings select{max-width:100%}
+#view-settings .card{gap:9px}
+#view-settings #appVersion{justify-self:end;margin-top:-26px}
+#view-data .card{max-width:1000px}
+@container(max-width:700px){#tab-slots.on{grid-template-columns:minmax(0,1.65fr) minmax(212px,1fr)}.treebar{font-size:11px}.treebar #tAsc{max-width:118px}.craftWrap{grid-template-columns:170px minmax(0,1fr)}.cSelText small{display:none}.cCols{gap:4px}#view-settings .card{gap:5px}.subnav button,.toolTabs button{padding:5px 6px}}
+@container(max-width:565px){#tab-slots.on,#tab-gems>.card,#view-settings.on,.craftWrap{display:flex;flex-direction:column;overflow:auto}#tab-slots>.card,.catalog,.setups,.craftWrap>.card{flex:none}#slots.paperdoll{height:340px;flex:none}.catalog,.setups{height:420px}.cBasesCard,.cModsCard{height:380px}#tBudget{margin-left:0}}
+
+#castleBox{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
+.warFilters{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.warFilters button{border-left:3px solid var(--faction,var(--line));font-size:12px}
+.warFilters button.on{background:var(--accent);box-shadow:inset 0 -2px var(--gold)}
+.warFilters select{margin-left:auto;max-width:215px}
+.warLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,24%,280px);gap:10px;flex:1;min-height:230px}
+.warChart{display:grid;place-items:center;min-height:0;border-radius:7px;overflow:hidden;background:radial-gradient(ellipse at center,#203846,#101b26);border:1px solid #344556;padding:8px}
+.warChart .cmap{width:100%;height:100%;max-height:100%;min-height:0;overflow:visible}
+.cmap .cc{stroke:#0c1a21;stroke-width:1;cursor:pointer}.cmap .cc:hover,.cmap .cc:focus-visible{stroke:#fff;stroke-width:3}
+.cmap .cl{stroke:#68818d;stroke-width:1.35}.cmap .cl.front{stroke:#94a6aa;stroke-dasharray:3 3}
+.cmap .cl.active{stroke:#ffe199;stroke-width:2.5;stroke-dasharray:none}
+.cmap .cc.near{stroke:#ffe8b7;stroke-width:1.6}.cmap .cc.chosen{stroke:white;stroke-width:3;filter:drop-shadow(0 0 5px #ffd074)}
+.cmap .cc.faded{opacity:.23}
+.warDetail{overflow:auto;min-width:0;background:var(--pale);border:1px solid var(--line);border-radius:7px;display:flex;flex-direction:column;padding:11px;gap:7px;overflow-wrap:anywhere}
+.warDetail progress{width:100%;height:8px;flex-shrink:0}.warDetail h3{margin-top:7px}
+.warNeighbour{display:flex;justify-content:space-between;align-items:center;gap:6px;border-left:3px solid;text-align:left;font-size:12px}
+@container(max-width:640px){.warLayout{grid-template-columns:1fr;grid-template-rows:250px auto}.warDetail{overflow:visible}}
+#gfound{grid-template-columns:minmax(0,1fr)}
+.catalogRow>span:not(.gemAction):not(.gicon){grid-column:2;min-width:0}.catalogRow .gemAction{grid-column:3}
+#cBases .bcard b,#cBases .bcard small{grid-column:2}
+#view-settings .row>input[type=checkbox]{flex:none}
+@media(max-height:680px){#view-settings .card{padding:7px}#view-settings .row{margin:3px 0}#view-settings label:has(input[type=range]){display:grid;grid-template-columns:1fr auto}#view-settings input[type=range]{grid-column:1/-1}}

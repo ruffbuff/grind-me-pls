@@ -15,6 +15,40 @@ p.on('pageerror',e=>{errors.push(e.message);console.log('error',e.stack.slice(0,
 p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_FAILED'))console.log(m.text().slice(0,130))});
 if(!desktop){await p.route('https://**/*',r=>r.abort());await p.goto('http://127.0.0.1:'+srv.address().port)}else{assert.equal(await p.evaluate(()=>window.__TAURI__.app.getIdentifier()),'local.poe2helper.qa30');await p.reload()}
 await p.waitForFunction(()=>window.document.querySelector('#tClass').options.length>0,null,{timeout:25000});
+if(!desktop){
+ await p.emulateMedia({colorScheme:"dark"});
+ await p.evaluate(async()=>{
+  await loadGemData();await loadItemData();
+  const check=(v,msg)=>{if(!v)throw Error(msg)};
+  const summary=marketSummary({prices:[{currency:'divine',amount:99},{currency:'chaos',amount:3},{currency:'chaos',amount:1}]});
+  check(summary.median===2&&summary.currency==='chaos'&&!marketSummary({prices:[]}),"currency isolation");
+  check(pickItems(['Flask','Charm'].map(item_class=>({item_class,name:item_class,visual_identity:{dds_file:'x'}})),true).length===2,'flask and charm catalogue');
+  const box=document.createElement('div'),castles=['Karui','Ezomyte'].map((faction,index)=>({index,faction,block_x:index,block_y:1,relative_strength:0.5,adjacent_castle_indices:[1-index]}));
+  renderWar(box,castles,'');renderWar(box,castles,'');
+  check(box.querySelectorAll('svg').length===1,'duplicate map');
+  box.querySelector('[data-castle="1"]').onclick();
+  check(selectedCastle===1,'castle selection');
+  box.querySelector('.warNeighbour').click();
+  check(selectedCastle===0,'castle neighbour');
+  setTab('gems');$('#gemKind').value='active';$('#gsearch').value='ice nova';renderCatalog();
+  check($('#gfound button b')?.textContent==='Ice Nova','offline gem catalogue');
+  $('#gemKind').value='';$('#gsearch').value='';renderCatalog();
+  check($('#gfound').childElementCount===60,'first catalogue page');
+ });
+ for(const [width,height] of [[1280,720],[1024,680],[1440,900],[900,600]]){
+  await p.setViewportSize({width,height});
+  await p.evaluate(()=>{
+   for(const tab of ['slots','gems','tree','craft','settings']){
+    if(['craft','settings'].includes(tab))setView(tab);else{setView('build');setTab(tab)}
+    const e=$('#content');
+    if(e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+(tab==='settings'&&innerHeight<680?30:1))throw Error('Overflow '+tab+' at '+innerWidth);
+    if(tab==='tree'&&$('#treeCanvas').clientHeight<innerHeight-190)throw Error('Tree viewport');
+   }
+   setView('build');setTab('overview');
+  });
+ }
+ await p.setViewportSize({width:1280,height:820});
+}
 const result=await p.evaluate(async()=>{
  const check=(v,msg)=>{if(!v)throw Error(msg)};
  for(const view of ['settings','craft','tools','data','build'])setView(view);

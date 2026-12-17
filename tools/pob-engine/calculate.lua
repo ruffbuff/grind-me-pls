@@ -1,0 +1,21 @@
+arg={}
+package.path="./?.lua;./lua/?.lua;./lua/?/init.lua"
+package.cpath="./?.dll"
+local input=io.read("*a")
+local out=print
+print=function() end
+dofile("HeadlessWrapper.lua")
+assert(build and loadBuildFromXML,"PoB startup failed")
+loadBuildFromXML(input,"PoE2 Helper")
+runCallback("OnFrame")
+assert(not __mainObject__.promptMsg,__mainObject__.promptMsg or "Invalid build")
+local o=assert(build.calcsTab.mainOutput)
+local result={level=build.characterLevel,skill=build.calcsTab.mainEnv.player.mainSkill.activeEffect.grantedEffect.name}
+for key in ("Life Mana EnergyShield Armour Evasion Strength Str Dex Int Spirit FireResist ColdResist LightningResist ChaosResist FireResistTotal ColdResistTotal LightningResistTotal ChaosResistTotal BlockChance SpellBlockChance TotalEHP PhysicalMaximumHitTaken AverageDamage Speed CritChance TotalDPS CombinedDPS FullDPS LifeRegen ManaRegen MovementSpeedMod"):gmatch("%S+") do
+ local v=o[key]
+ if type(v)=="number" and math.abs(v)<1e15 then result[key]=v end
+end
+result.items=0
+for _,slot in pairs(build.itemsTab.slots) do if (slot.selItemId or 0)>0 then result.items=result.items+1 end end
+assert(result.Life,"No output")
+out(require("dkjson").encode(result))

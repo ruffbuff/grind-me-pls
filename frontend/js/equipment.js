@@ -1,8 +1,8 @@
 // ---------- Снаряжение ----------
 const SLOT_POS={"Weapon 1":["1","1 / span 3"],"Helmet":["3","1"],"Body Armour":["3","2 / span 2"],"Amulet":["4","2"],"Ring 1":["2","3"],"Ring 2":["4","3"],"Gloves":["1 / span 2","4"],"Belt":["3","4"],"Boots":["4 / span 2","4"],"Weapon 2":["1","1 / span 3"],"Offhand 1":["5","1 / span 3"],"Offhand 2":["5","1 / span 3"]};
 const SLOT_RU={"Helmet":"Шлем","Amulet":"Амулет","Body Armour":"Броня","Weapon 1":"Оружие 1","Weapon 2":"Оружие 2","Offhand 1":"Вторая рука 1","Offhand 2":"Вторая рука 2","Ring 1":"Кольцо 1","Ring 2":"Кольцо 2","Belt":"Пояс","Gloves":"Перчатки","Boots":"Ботинки"};
-const WEAPON_CLS=["One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe","One Hand Mace","Two Hand Mace","Spear","Claw","Dagger","Warstaff","Flail","Wand","Staff","Bow","Crossbow","Sceptre","Mace","Sword"];
-const OFF_CLS=["TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Quiver"];
+const WEAPON_CLS=["One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe","One Hand Mace","Two Hand Mace","Spear","Claw","Dagger","Warstaff","Quarterstaff","Trap","Talisman","Flail","Wand","Staff","Bow","Crossbow","Sceptre","Mace","Sword"];
+const OFF_CLS=["Tower Shield","Crest Shield","TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Quiver"];
 const SLOT_CLS={"Helmet":["Helmet"],"Body Armour":["Body Armour"],"Gloves":["Gloves"],"Boots":["Boots"],"Amulet":["Amulet"],"Ring 1":["Ring"],"Ring 2":["Ring"],"Belt":["Belt"],"Weapon 1":WEAPON_CLS,"Weapon 2":WEAPON_CLS,"Offhand 1":OFF_CLS,"Offhand 2":OFF_CLS};
 const SRC_RU={maxroll:"Maxroll",guide:"Mobalytics (ссылка)",bp:"Build Planner",pob:"Path of Building",json:"файл JSON"};
 // Build sections as one list: each row says what is there and opens its tab. The source sits in the cover kicker.
@@ -92,13 +92,22 @@ function showSlotTip(s,x,y){const it=GEM_VAR>=0?null:B().items[s],hint=curHints(
 function openPicker(s){slot=s;$("#modBtn").hidden=!B().items[s];$("#slotName").textContent=`${SLOT_RU[s]} · ${s}`;$("#find").value="";$("#pickFilter").value="all";$("#paste").value="";renderPicker();$("#pickDlg").showModal();$("#find").focus()}
 function renderPicker(){const box=$("#found");box.textContent="";
  const q=$("#find").value.trim().toLowerCase(),f=$("#pickFilter").value,cls=SLOT_CLS[slot]||[];
- const list=(isItemSlot(slot)?itemPool(cls):DB).filter(d=>cls.includes(d.cls)&&(f==="all"||(f==="unique"?d.unique:!d.unique))&&(!q||d.name.toLowerCase().includes(q)))
+ const list=slotPool(cls).filter(d=>cls.includes(d.cls)&&(f==="all"||(f==="unique"?d.unique:!d.unique))&&(!q||d.name.toLowerCase().includes(q)))
   .sort((a,b)=>(b.unique-a.unique)||a.name.localeCompare(b.name));
- if(!list.length){box.append(el("small","Ничего не найдено. Попробуйте другое название или вставьте предмет из игры."));return}
- list.slice(0,200).forEach(d=>{const c=el("button","","pickcard"+(d.unique?" unique":""));
-  c.append(pic(d.img),el("span",d.name),el("small",d.unique?"уникальный":d.cls));c.onclick=()=>putItem({name:d.name});box.append(c)});
- if(list.length>200)box.append(el("small",`Показано 200 из ${list.length}. Уточните поиск.`))}
+ $("#pickCount").textContent="";if(!list.length){box.append(el("small","Ничего не найдено. Попробуйте другое название или вставьте предмет из игры."));return}
+ list.forEach(d=>{const c=el("button","","pickcard"+(d.unique?" unique":""));
+  c.append(pic(d.img),el("span",d.name),el("small",d.unique?"уникальный":d.cls));c.onclick=()=>putItem({name:d.name,rarity:d.unique?"Unique":"Normal"});box.append(c)});
+ $("#pickCount").textContent=list.length+" предметов"}
 $("#find").oninput=renderPicker;$("#pickFilter").onchange=renderPicker;
 const putItem=it=>{if(it)B().items[slot]=it;else delete B().items[slot];save();renderSlots();renderOverview();$("#pickDlg").close()};
 $("#usePaste").onclick=()=>{const v=$("#paste").value.trim();if(v){const it=parseItem(v);putItem({name:it.name,text:v,ilvl:it.ilvl,rarity:it.rarity})}};
 $("#clear").onclick=()=>putItem();$("#close").onclick=()=>$("#pickDlg").close();
+function slotPool(cls){
+ const list=DB.filter(d=>cls.includes(d.cls)),seen=new Set(list.map(d=>d.name));
+ for(const [name,v] of Object.entries(ITEMDATA?.items||{})){
+  const type=[v.classLabel,v.itemClass].find(x=>cls.includes(x));
+  if(!type||seen.has(name))continue;
+  list.push({name,cls:type,unique:v.rarity==="unique",img:v.icon?IMG+v.icon+"?format=png":""});seen.add(name);
+ }
+ return list;
+}

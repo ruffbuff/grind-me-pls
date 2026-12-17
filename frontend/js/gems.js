@@ -3,7 +3,13 @@ const GEM_COLOR={r:"красный",g:"зелёный",b:"синий",w:"бел�
 function gemMeta(gm){return [GEM_TYPE[gm.t]||gm.t,GEM_COLOR[gm.c]||gm.c].filter(Boolean).join(" · ")}
 let GEM_VAR=-1; // -1 — текущий билд; иначе индекс стадии из b.variants
 function stageSwitch(box,onPick){if(!box)return;box.textContent="";const vars=B().variants||[];if(!vars.length){box.hidden=true;return}
- box.hidden=false;box.append(el("span","Стадия:","wsLbl"));
+ box.hidden=false;
+ if(box.id==="treeStage"||vars.length>4){
+  const select=el("select");select.setAttribute("aria-label","Стадия");select.add(new Option("Текущий билд",-1));
+  vars.forEach((v,i)=>select.add(new Option(v.name,i)));select.value=String(GEM_VAR);
+  select.onchange=()=>{GEM_VAR=Number(select.value);onPick()};box.append(select);return;
+ }
+ box.append(el("span","Стадия:","wsLbl"));
  [["Текущий билд",-1]].concat(vars.map((v,i)=>[v.name,i])).forEach(([t,i])=>{const x=el("button",t,"wsBtn"+(GEM_VAR===i?" on":""));x.onclick=()=>{GEM_VAR=i;onPick()};box.append(x)})}
 // Подсказки слотов текущей стадии: для стадии — из её файла, иначе — из билда
 function curHints(){const v=(B().variants||[])[GEM_VAR];return GEM_VAR>=0&&v?(v.slotHints||{}):(B().slotHints||{})}
@@ -13,13 +19,16 @@ function gemLines(){return (gemSrc()||"").split("\n").map(l=>l.trim()).filter(Bo
 function renderGems(){const g=$("#gview");g.textContent="";
  const vars=B().variants||[];if(GEM_VAR>=vars.length)GEM_VAR=-1;
  const bar=el("div","","stageBar");g.append(bar);stageSwitch(bar,renderGems);
- const lines=gemLines();const ro=GEM_VAR>=0;$("#gems").readOnly=ro;if($("#gems").value!==gemSrc())$("#gems").value=gemSrc()||"";
- if(!lines.length){g.append(el("small","Пока нет сетапов. Найдите камень выше и добавьте его: «+ сетап» или «+ в строку»."));return}
+ const lines=gemLines();const target=$("#gemTarget"),old=target.value;
+ target.replaceChildren(new Option("Поддержка → последняя связка",""));
+ lines.forEach((v,i)=>target.add(new Option((i+1)+" · "+v.split("+")[0],i)));if(old&&lines[old])target.value=old;
+ const ro=GEM_VAR>=0;$("#gems").readOnly=ro;if($("#gems").value!==gemSrc())$("#gems").value=gemSrc()||"";
+ if(!lines.length){g.append(el("small","Выберите умение в каталоге, затем добавьте к нему камни поддержки."));return}
  const top=el("div","","gtop");top.append(el("b",`Сетапов: ${lines.length}`));
  if(B().source)top.append(el("span","Источник: "+(SRC_RU[B().source]||""),"tag"));
  g.append(top);
  lines.forEach((line,idx)=>{const parts=line.split("+").map(s=>s.trim()).filter(Boolean);
-  const main=parts[0]||"";const gm=GEMMAP.get(main.toLowerCase());
+  const main=parts[0]||"";const gm=knownGem(main.toLowerCase());
   const card=el("div","","gcard");
   const head=el("div","","ghead");
   head.append(el("span",`Сетап ${idx+1}`,"gnum"));
@@ -35,17 +44,13 @@ function renderGems(){const g=$("#gview");g.textContent="";
   m.append(mt);card.append(m);gemHover(m,main);
   if(parts.length>1){card.append(el("div","Поддержки","glabel"));
    const tiles=el("div","","gtiles");
-   parts.slice(1).forEach(n=>{const sg=GEMMAP.get(n.toLowerCase());const t=el("div","","gtile"+(sg?"":" gmiss"));
+   parts.slice(1).forEach(n=>{const sg=knownGem(n.toLowerCase());const t=el("div","","gtile"+(sg?"":" gmiss"));
     t.append(sg?pic(sg.icon):el("span","","gicon"));const nm=el("span",n,"gtname");nm.title=n+(sg?"":" (нет в базе)");t.append(nm);
     gemHover(t,n);tiles.append(t)});
    card.append(tiles)}
   g.append(card)})}
-$("#gsearch").oninput=e=>{const q=e.target.value.trim().toLowerCase(),f=$("#gfound");f.textContent="";if(q.length<2)return;
- GEMS.filter(g=>g.name.toLowerCase().includes(q)).slice(0,30).forEach(g=>{const row=el("div","","gres");
-  gemHover(row,g.name);row.append(pic(g.icon));const t=el("div","","gtitle");t.append(el("b",g.name),el("small",gemMeta(g)));row.append(t);
-  const a=el("button","+ сетап");a.onclick=()=>addGem(g.name,false);const b=el("button","+ в строку");b.onclick=()=>addGem(g.name,true);row.append(a,b);f.append(row)})};
 function addGem(name,toLast){if(GEM_VAR>=0)return flash("Чтобы добавить камень, выберите «Текущий билд»");const t=$("#gems");let lines=t.value.split("\n");
- if(toLast&&lines.some(l=>l.trim())){let i=lines.length-1;while(i>0&&!lines[i].trim())i--;lines[i]=lines[i].trim()+" + "+name}
+ if(toLast&&lines.some(l=>l.trim())){let i=$("#gemTarget").value!==""?+$("#gemTarget").value:lines.length-1;while(i>0&&!lines[i].trim())i--;lines[i]=lines[i].trim()+" + "+name}
  else lines=[...lines.filter(l=>l.trim()),name];
  t.value=lines.join("\n");B().gems=t.value;save();renderGems();renderOverview()}
 $("#gems").oninput=e=>{B().gems=e.target.value;save();renderGems();renderOverview()};
@@ -69,3 +74,31 @@ function renderStages(){const box=$("#stages");box.textContent="";
   x.onclick=()=>{const b=B(),[gone]=b.stages.splice(i,1);save();renderStages();undoFlash("Этап удалён",()=>{b.stages.splice(i,0,gone);save();if(B()===b)renderStages()})};
   r.append(lv,tx,x);box.append(r)})}
 $("#addStage").onclick=()=>{B().stages.push({lvl:"",text:""});save();renderStages()};
+function knownGem(key){const g=GEMMAP.get(key);if(g)return g;const local=Object.values(GEMDATA?.gems||{}).find(x=>x.name?.toLowerCase()===key);return local&&{t:local.kind,icon:local.icon?IMG+local.icon+"?format=png":""}}
+function renderCatalog(){
+ const q=$("#gsearch").value.trim().toLowerCase(),kind=$("#gemKind").value,tags=$("#gemTag"),f=$("#gfound");
+ const pool=new Map(GEMS.map(g=>[g.name.toLowerCase(),{...g,kind:g.t,tags:[]}]));
+ for(const [id,g] of Object.entries(GEMDATA?.gems||{})){
+  if(!g.name)continue;
+  const k=g.name.toLowerCase(),entry=pool.get(k);
+  pool.set(k,{...entry,name:g.name,seg:id,kind:g.kind,tags:g.tags||[],icon:entry?.icon||(g.icon?IMG+g.icon+"?format=png":"")});
+ }
+ if(tags.options.length===1&&GEMDATA)for(const t of [...new Set([...pool.values()].flatMap(x=>x.tags))].sort())tags.add(new Option(t,t));
+ const list=[...pool.values()].filter(g=>(!kind||kind===g.kind)&&(!tags.value||g.tags.includes(tags.value))&&(!q||[g.name,...g.tags].join(" ").toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+ f.replaceChildren();f.scrollTop=0;$("#gemCount").textContent=list.length+" из "+pool.size;
+ let index=0;
+ function more(){
+  for(const g of list.slice(index,index+60)){
+   const row=el("button","","catalogRow"),support=g.kind==="support";
+   row.append(g.icon?pic(g.icon):el("span","","gicon"));
+   const label=el("span");label.append(el("b",g.name),el("small",[GEM_TYPE[g.kind]||g.kind,...g.tags.slice(0,3)].filter(Boolean).join(" · ")));
+   row.append(label,el("span",support?"+ в связку":"+ связка","gemAction"));
+   row.onclick=()=>{if(support&&!gemLines().length)return flash("Сначала выберите активное умение");addGem(g.name,support);hideTip()};
+   gemHover(row,g.name);f.append(row);
+  }
+  index+=60;
+ }
+ more();f.onscroll=()=>{if(index<list.length&&f.scrollTop+f.clientHeight>=f.scrollHeight-160)more()};
+ if(!list.length)f.append(el("small",pool.size?"Нет совпадений. Измените фильтры.":"Загружаю каталог…"));
+}
+$("#gsearch").oninput=renderCatalog;$("#gemTag").onchange=renderCatalog;$("#gemKind").onchange=renderCatalog;

@@ -1,6 +1,7 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PoE2 Helper</title>
 <script type="importmap">{"imports":{"@poe2-toolkit/tree-core":"./vendor/tree-core/index.js","@poe2-toolkit/ggpk/stat-descriptions":"./vendor/pkgs/stat-descriptions.js","@poe2-toolkit/mod-extractor/rolls":"./vendor/pkgs/rolls.js"}}</script>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/compact.css">
 </head><body>
 
 <header class="top">
@@ -72,7 +73,7 @@
      <h3>Что в билде</h3>
      <div id="sumOut" class="sumList"></div><div id="bonusSummary"></div>
      <div class="row">
-      <button id="dup">Дублировать</button>
+      <button id="calcJump" class="primary">Расчёт PoB</button><button id="dup">Дублировать</button>
       <button id="exp">Экспорт JSON</button><button id="bpExport">Экспорт в Build Planner</button>
       <span class="sp"></span><button id="delBuild" class="danger">Удалить билд</button>
      </div>
@@ -93,18 +94,19 @@
      <h2>Разбор предмета из игры</h2>
      <small>Скопируйте предмет в игре (Ctrl+C) и вставьте сюда: увидите уровень предмета, основу и моды.</small>
      <textarea id="itemPaste" rows="6" aria-label="Текст предмета из игры" placeholder="Текст предмета из игры"></textarea>
-     <div class="row"><button id="tradeOpen">Поиск на рынке</button><button id="tradeFloat">Поверх игры</button></div><small id="tradeHint"></small>
+     <div class="row"><button id="tradeOpen">Поиск на рынке</button><button id="tradeFloat">Поверх игры</button></div><small id="tradeHint"></small><div id="estimate" aria-live="polite"></div>
      <div id="itemOut" style="display:grid;gap:2px"></div>
     </div>
 </div>
 
    <div class="tab" id="tab-gems">
     <div class="card">
-     <h2>Камни</h2>
-     <input id="gsearch" aria-label="Поиск камня (название на английском)" placeholder="Поиск камня (название на английском)">
-     <div id="gfound"></div>
+     <div class="catalog"><div class="row"><h2>Каталог камней</h2><small id="gemCount"></small></div>
+     <input id="gsearch" aria-label="Поиск камня (название на английском)" placeholder="Название или тег"><div class="row"><select id="gemKind" aria-label="Тип камня"><option value="">Все типы</option><option value="active">Умения</option><option value="support">Поддержки</option><option value="spirit">Дух</option></select><select id="gemTag" aria-label="Тег"><option value="">Все теги</option></select></div>
+     <select id="gemTarget" aria-label="Куда добавить поддержку"></select>
+     <div id="gfound"></div></div><div class="setups"><h2>Связки камней</h2>
      <div class="gview" id="gview"></div>
-     <details><summary>Редактировать текстом</summary><textarea id="gems" rows="6" aria-label="Один сетап на строку" placeholder="Один сетап на строку: умение + поддержки"></textarea></details>
+     <details><summary>Редактировать текстом</summary><textarea id="gems" rows="6" aria-label="Один сетап на строку" placeholder="Один сетап на строку: умение + поддержки"></textarea></details></div>
     </div>
    </div>
 
@@ -117,20 +119,19 @@
    </div>
 
    <div class="tab tree" id="tab-tree">
-    <div class="stageBar" id="treeStage"></div>
-    <div class="treebar">
+    <div class="treebar"><div class="stageBar" id="treeStage"></div>
      <select id="tClass" aria-label="Класс"></select>
      <select id="tAsc" aria-label="Асценданси"></select>
-     <label class="inl">Лимит очков основы <input id="tTotal" type="number" min="0" placeholder="123"></label>
+     <label class="inl">Лимит <input id="tTotal" type="number" min="0" placeholder="123"></label>
      <button id="openPassives">Поиск и свойства</button>
-     <button id="tUndo" disabled title="Отменить последнее действие (Ctrl+Z)">↶ Отменить</button>
-     <button id="tReset">Сбросить узлы</button>
+     <button id="tUndo" disabled title="Отменить последнее действие (Ctrl+Z)" aria-label="Отменить">↶</button>
+     <button id="tReset">Сброс</button>
      <select id="tPaint" hidden aria-label="Набор оружия для выбора узлов"><option value="0">Выбор: основа</option><option value="1">Выбор: набор оружия 1</option><option value="2">Выбор: набор оружия 2</option></select>
      <div class="budgetBar" id="tBudget"></div>
      <small id="tInfo"></small>
      <small id="tMsg" style="color:var(--warn)"></small>
     </div>
-    <small id="treeNote"></small>
+    <small id="treeNote" hidden></small>
     <canvas id="treeCanvas" aria-label="Дерево пассивок"></canvas>
    </div>
 
@@ -145,7 +146,10 @@
   </section>
 
   <!-- Инструменты: не зависят от билда -->
-  <section class="view" id="view-tools">
+  <section class="view" id="view-tools"><nav class="toolTabs" aria-label="Инструменты">
+    <button data-tool="prices">Биржа</button><button data-tool="castles">Замки</button><button data-tool="compare">Сравнение</button><button data-tool="pob">Расчёт PoB</button><button data-tool="dps">Калькулятор DPS</button></nav>
+    <div class="card toolpage" id="tool-pob"><div class="row"><h2>Path of Building 2</h2><span id="calcName"></span></div>
+    <div class="row"><select id="calcMode" aria-label="Источник расчёта"></select><select id="calcSkill" aria-label="Основное умение"></select><label class="inl">Уровень камней <input type="number" id="calcLevel" min="1" max="40" value="20"></label><button class="primary" id="runCalc">Рассчитать</button></div><small id="calcHint"></small><div id="calcResult"></div></div>
    <div class="grid2">
     <div class="card">
      <h2>Урон в секунду</h2>
@@ -163,7 +167,7 @@
     <h2>Цены валют</h2>
     <small id="priceInfo"></small>
     <div class="row"><label class="inl">Источник <select id="priceSrc"><option value="ggg">Официальная биржа GGG</option><option value="ninja">poe.ninja</option></select></label><button id="priceRefresh">Обновить цены</button></div>
-    <div id="priceBase" class="priceBase"></div>
+    <input id="priceQuery" placeholder="Поиск валюты" aria-label="Поиск валюты"><div id="priceBase" class="priceBase"></div>
     <div id="priceTable"></div>
    </div>
    <div class="card">
@@ -182,18 +186,18 @@
   <!-- Данные: источники и актуальность -->
     <section class="view" id="view-craft">
   <div class="card">
-   <h2>Крафт предметов</h2>
+   <h2>Крафт</h2>
    <small>Пул модов точный: по тегам основы и уровню предмета. Шансы приблизительные, настоящие веса модов PoE2 GGG держит на сервере.</small>
   </div>
   <div class="craftWrap">
    <div class="card cBasesCard">
-    <h3>1. База</h3>
+    <h3>База предмета</h3>
     <input id="cFind" aria-label="Поиск базы" placeholder="Поиск базы">
     <label class="inl">Тип <select id="cClasses"><option value="all">Все</option></select></label>
     <div class="bcGrid" id="cBases"></div>
    </div>
    <div class="card cModsCard">
-    <h3>2. Основа и моды</h3>
+    <h3>Модификаторы</h3>
     <div id="cSel" class="cSel"></div>
     <div class="cFilterRow"><input id="cFilter" aria-label="Фильтр по тексту мода" placeholder="Фильтр по тексту мода"></div>
     <div class="cCols">
@@ -202,7 +206,7 @@
     </div>
    </div>
    <div class="card cTargetCard">
-    <h3>3. Цель</h3>
+    <h3>Выбранные моды</h3>
     <div class="row"><label>Попыток (N)<input id="cN" type="number" min="1" value="10"></label></div>
     <div id="cTarget" class="cTargetList"></div>
     <small id="cOdds"></small>
@@ -287,7 +291,7 @@
  <h2 id="slotName"></h2>
  <div class="row"><button id="modBtn" hidden>Моды предмета</button></div>
  <div class="row"><input id="find" aria-label="Поиск по названию (на английском)" placeholder="Поиск по названию (на английском)"><select id="pickFilter" aria-label="Тип"><option value="all">Все</option><option value="unique">Уникальные</option><option value="base">Базовые</option></select></div>
- <div id="found" class="pickgrid"></div>
+ <small id="pickCount"></small><div id="found" class="pickgrid"></div>
  <details><summary>Вставить предмет из игры (Ctrl+C)</summary>
   <textarea id="paste" rows="4" aria-label="Текст предмета из игры" placeholder="Текст предмета из игры"></textarea>
   <div class="row"><button id="usePaste">Вставить</button></div>
@@ -316,5 +320,7 @@
 <script src="vendor/fflate.js"></script>
 <script src="js/buildplanner.js"></script>
 <script src="js/tooltips.js"></script>
+<script src="js/calculation.js"></script>
+<script src="js/market.js"></script>
 <script src="js/main.js"></script>
 </body></html>

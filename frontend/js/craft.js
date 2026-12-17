@@ -23,7 +23,7 @@ function renderCraftBasesList(){const q=$("#cFind").value.trim().toLowerCase(),c
  cl.value=CCLS;
  const dbm=craftDbMap();grid.textContent="";const seen=new Set();let shown=0;
  for(const b of sortedBases()){if(seen.has(b.name))continue;if(CCLS!=="all"&&b.cls!==CCLS)continue;if(q&&!b.name.toLowerCase().includes(q))continue;seen.add(b.name);
-  if(++shown>200)break;
+  shown++;
   const c=el("button","","bcard"+(CBASE&&CBASE.name===b.name?" on":""));c.type="button";c.setAttribute("aria-pressed",String(!!(CBASE&&CBASE.name===b.name)));const d=dbm.get(b.name);
   c.append(d&&d.img?pic(d.img):el("span","","gicon"),el("b",b.name),el("small",`${b.cls}${b.dl?", ур. "+b.dl:""}`));
   c.onclick=()=>{CBASE=b;TARGET=[];renderCraftSel();renderCraftBasesList();renderCraftMods()};grid.append(c)}

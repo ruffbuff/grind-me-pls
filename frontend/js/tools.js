@@ -44,7 +44,8 @@ function fmtPrice(x){if(!isFinite(x)||x<=0)return"—";if(x>=100)return Math.rou
 function selectedPriceBase(d){
  return d.lines.find(l=>l.id===localStorage.getItem(PRICE_BASE_KEY)&&l.price>0)||d.lines.find(l=>(l.id==="divine"||l.id===CX_DIV)&&l.price>0)||null;
 }
-function renderPriceCards(d){const t=$("#priceTable");t.textContent="";
+let displayedMarket=null;
+function renderPriceCards(d){displayedMarket=d;const t=$("#priceTable");t.textContent="";
  const isDiv=l=>l.id==="divine"||l.id===CX_DIV,isChaos=l=>l.id==="chaos"||l.id===CX_CHAOS;
  const base=selectedPriceBase(d);
  const bar=$("#priceBase");bar.textContent="";bar.append(el("span","Считать в:","wsLbl"));
@@ -52,7 +53,7 @@ function renderPriceCards(d){const t=$("#priceTable");t.textContent="";
  const pick=[...new Set([d.lines.find(isDiv),d.lines.find(isChaos),...top].filter(Boolean))].slice(0,8);
  pick.forEach(l=>{const b=el("button","","wsBtn"+(base&&base.id===l.id?" on":""));if(l.icon)b.append(pic(l.icon));b.append(el("span",l.name));b.onclick=()=>{localStorage.setItem(PRICE_BASE_KEY,l.id);renderPriceCards(d)};bar.append(b)});
  const denom=base?base.price:0;
- d.lines.slice(0,80).forEach(l=>{const c=el("div","","pcard");
+ d.lines.filter(l=>l.name.toLowerCase().includes($("#priceQuery").value.trim().toLowerCase())).forEach(l=>{const c=el("div","","pcard");
   if(l.icon){const im=pic(l.icon);im.className="pcImg";c.append(im)}
   c.append(el("b",l.name,"pcName"));
   const v=base&&denom>0?l.price/denom:l.price;
@@ -77,7 +78,16 @@ function renderCompare(){const a=$("#cA"),b=$("#cB");const keepA=a.value,keepB=b
  const ga=new Set(names(A)),gb=new Set(names(Bd));
  o.append(tbl,el("h3","Камни"),el("small",`Только в «${A.name}»: ${[...ga].filter(g=>!gb.has(g)).join(", ")||"—"}`),el("small",`Только в «${Bd.name}»: ${[...gb].filter(g=>!ga.has(g)).join(", ")||"—"}`))}
 $("#cA").onchange=renderCompare;$("#cB").onchange=renderCompare;
-function renderTools(){calc();$("#priceSrc").value=priceSrc();renderCompare();if(!$("#priceTable").children.length)showPrices(false);$("#poeAccount").value=SET.poeAccount||"";if(!$("#castleBox").children.length)showCastles(false)}
+const toolIds=["pob","dps","prices","castles","compare"];
+const toolPanels=[...document.querySelectorAll("#view-tools > div")];
+function selectTool(id){
+ toolPanels.forEach((p,i)=>{p.hidden=toolIds[i]!==id;p.classList.add("toolpage");p.id="tool-"+toolIds[i]});
+ document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("on",b.dataset.tool===id));
+ S.tool=id;if(id==="pob")setupCalculation();if(id==="castles")showCastles(false);if(id==="prices")showPrices(false);save();
+}
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));
+$("#priceQuery").oninput=()=>{if(displayedMarket)renderPriceCards(displayedMarket)};
+function renderTools(){calc();$("#priceSrc").value=priceSrc();renderCompare();$("#poeAccount").value=SET.poeAccount||"";selectTool(toolIds.includes(S.tool)?S.tool:"prices")}
 
 // ---------- Данные ----------
 function renderData(){const box=$("#dataList");box.textContent="";

@@ -246,8 +246,8 @@ function renderBudget(c){const box=$("#tBudget");if(!box)return;box.textContent=
  const seg=(m,label,used,lim,color)=>{const x=el("button","","bSeg"+(mode===m?" on":"")+(used>lim?" over":""));x.style.setProperty("--c",color);
   x.append(el("span",label,"bLbl"),el("b",`${used} / ${lim}`));x.title=`Новые узлы пишутся в «${label}»`;
   x.onclick=()=>{$("#tPaint").value=String(m);renderBudget(c)};box.append(x)};
- seg(0,"Основа",c.base,basicLim,"#c9a24a");seg(1,"Набор I",c.set1,setLim,"#e0692c");seg(2,"Набор II",c.set2,setLim,"#4aa3ff");
- const a=el("div","","bSeg bInfo");a.style.setProperty("--c","#b07ce8");a.append(el("span","Асцендант","bLbl"),el("b",`${c.asc} / 8`));box.append(a)}
+ seg(0,"Осн.",c.base,basicLim,"#c9a24a");seg(1,"I",c.set1,setLim,"#e0692c");seg(2,"II",c.set2,setLim,"#4aa3ff");
+ const a=el("div","","bSeg bInfo");a.style.setProperty("--c","#b07ce8");a.append(el("span","Асц.","bLbl"),el("b",`${c.asc} / 8`));box.append(a)}
 function renderTree(opts={}){if(!TREE){$("#treeNote").textContent="Дерево ещё не загружено.";return}
  const b=B();if(b.tree.cls==null||!TREE.starts[b.tree.cls])b.tree.cls=TREE.classes[0].id;
  stageSwitch($("#treeStage"),()=>renderTree());

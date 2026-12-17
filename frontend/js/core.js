@@ -14,7 +14,7 @@ function curSlots(b){const n=wsOf(b);return [`Weapon ${n}`,`Offhand ${n}`,...FIX
 // Импорт PoB: в PoB вторая рука названа "Weapon 2", а набор 2 — "Weapon 1 Swap" / "Weapon 2 Swap"
 const POB_SLOTS=[["Weapon 1","Weapon 1"],["Offhand 1","Weapon 2"],["Weapon 2","Weapon 1 Swap"],["Offhand 2","Weapon 2 Swap"],...FIXED_SLOTS.map(x=>[x,x])];
 const GROUPS=[["own","Мои билды"],["scratch","Билды с нуля"],["foreign","Чужие билды"],["creators","От создателей"]];
-const GEAR=new Set(["Helmet","Body Armour","Gloves","Boots","Belt","Amulet","Ring","One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe","One Hand Mace","Two Hand Mace","Spear","Claw","Dagger","Warstaff","Flail","Wand","Staff","Bow","Crossbow","Sceptre","TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Mace","Sword"]);
+const GEAR=new Set(["Helmet","Body Armour","Gloves","Boots","Belt","Amulet","Ring","One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe","One Hand Mace","Two Hand Mace","Spear","Claw","Dagger","Warstaff","Flail","Wand","Staff","Bow","Crossbow","Sceptre","TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Mace","Sword","Tower Shield","Crest Shield","Quarterstaff","Trap","Talisman","Quiver","Flask","Charm"]);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const blank=(name,group="scratch")=>({id:uid(),name,group,cls:"",link:"",gems:"",notes:"",items:{},stages:[],tree:{cls:null,asc:"",nodes:[],total:0}});
 const el=(tag,text="",cls="")=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;return e};
@@ -99,15 +99,15 @@ async function loadCached(){try{const r=await DS.get("repoe");if(r&&r.items)appl
 async function refreshData(force){
  flash("Проверяю данные…");const errs=[];let changed=false;
  try{let rv=null;try{const h=await timeout(fetch(DATA+"base_items.min.json",{method:"HEAD"}),8000);rv=h.ok?h.headers.get("last-modified"):null}catch(e){}
-  if(force||!DB.length||!MODS.length||!MODS[0].grp||!GEMS.some(g=>g.seg)||!Object.keys(CUR).length||!MAN.repoe||(rv&&MAN.repoe.version!==rv)){
+  if(force||!DB.length||!MODS.length||!MODS[0].grp||!GEMS.some(g=>g.seg)||!Object.keys(CUR).length||!MAN.repoe?.gearV3||(rv&&MAN.repoe.version!==rv)){
    const [u,b,g]=await Promise.all([fetchJSON("uniques"),fetchJSON("base_items"),fetchJSON("skill_gems")]);
    const supName={};Object.values(g).forEach(x=>{if(x.base_item?.id&&x.base_item?.display_name)supName[x.base_item.id]=x.base_item.display_name});
    const MODSRAW=await fetchJSON("mods");
    const r={mods:compactMods(MODSRAW),bases:compactBases(b),cur:compactCur(b),items:[...pickItems(u,true),...pickItems(b,false)],
     gems:Object.values(g).filter(x=>x.base_item?.display_name&&x.icon_dds_file&&x.base_item.release_state!=="unreleased").map(x=>({name:x.base_item.display_name,icon:IMG+x.icon_dds_file+"?format=png",seg:segOf(x.base_item.id),t:x.gem_type||"",c:x.color||"",sup:(x.recommended_supports||[]).map(id=>supName[id]).filter(Boolean)}))};
-   applyRepoe(r);await DS.set("repoe",r);MAN.repoe={version:rv||"",at:Date.now()};changed=true}}
+   applyRepoe(r);await DS.set("repoe",r);MAN.repoe={gearV3:true,version:rv||"",at:Date.now()};changed=true}}
  catch(e){errs.push("база RePoE: "+e.message)}
  await DS.set("manifest",MAN).catch(()=>{});
  // Re-render only when the data changed: a full render resets the stage switch and open views
- renderData();if(changed)renderAll();
+ renderData();if(changed){renderAll();if(S.tab==="gems")renderCatalog();if(S.view==="craft")renderCraft();if($("#pickDlg").open)renderPicker()}
  flash(errs.length?"Не всё обновилось: "+errs.join("; "):"Данные актуальны");}

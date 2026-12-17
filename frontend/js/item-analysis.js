@@ -83,7 +83,7 @@ function tradeSearch(it,leagueName){
 function initTrade(){
  const btn=$("#tradeOpen"),float=$("#tradeFloat"),key=$("#tradeKey"),input=$("#itemPaste");
  function refresh(){
-  const item=parseItem(input.value);btn.disabled=!item.rarity||item.name==="Предмет";
+  estimateItem(input.value,league());const item=parseItem(input.value);btn.disabled=!item.rarity||item.name==="Предмет";
   $("#tradeHint").textContent=btn.disabled?"Скопируйте вещь из игры и вставьте её в поле.":tradeSearch(item,league()).what;
  }
  input.addEventListener("input",refresh);refresh();
