@@ -94,6 +94,84 @@ async fn fetch_leagues() -> Result<Value, String> {
     Ok(d.get("economyLeagues").cloned().unwrap_or(Value::Array(vec![])))
 }
 
+// ---------- Official GGG data on web.poecdn.com (public, no OAuth) ----------
+// Documented in pathofexile.com/developer/docs/reference: currency exchange history (hourly buckets)
+// and the Conquerors of Wraeclast castles (news 13210). The CDN has no CORS headers, so the webview can't call it.
+const POECDN: &str = "https://web.poecdn.com/api/";
+
+fn poecdn_url(path: &[&str]) -> Result<reqwest::Url, String> {
+    let mut u = reqwest::Url::parse(POECDN).map_err(|e| e.to_string())?;
+    u.path_segments_mut().map_err(|_| "bad base url".to_string())?.pop_if_empty().extend(path);
+    Ok(u)
+}
+
+struct ExchangeCache {
+    hour: u64,
+    markets: Option<Value>,
+    last_request: Option<Instant>,
+}
+static EXCHANGE: Mutex<ExchangeCache> = Mutex::new(ExchangeCache { hour: 0, markets: None, last_request: None });
+
+// The last complete hour of the official currency exchange: all markets (every league) of that hour.
+// An hour's bucket is fixed once published, so it is cached until the next one.
+#[tauri::command]
+async fn fetch_exchange(league: String) -> Result<Value, String> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs();
+    let newest = now / 3600 * 3600 - 3600;
+    let cached = {
+        let mut c = EXCHANGE.lock().map_err(|e| e.to_string())?;
+        if c.hour == newest && c.markets.is_some() {
+            c.markets.clone().map(|m| (c.hour, m))
+        } else {
+            if let Some(last) = c.last_request {
+                if last.elapsed() < PRICE_MIN_GAP {
+                    return Err("слишком часто, подождите несколько секунд".into());
+                }
+            }
+            c.last_request = Some(Instant::now());
+            None
+        }
+    };
+    let (hour, all) = match cached {
+        Some(x) => x,
+        None => {
+            // The newest bucket can lag behind; step back up to three hours
+            let mut found = None;
+            for back in 0..3u64 {
+                let h = newest - back * 3600;
+                let d = get_json(poecdn_url(&["currency-exchange", "poe2", &h.to_string()])?.as_str(), &[])
+                    .await
+                    .map_err(|e| format!("биржа GGG: {e}"))?;
+                if let Some(m) = d.get("markets").filter(|m| m.as_array().is_some_and(|a| !a.is_empty())) {
+                    found = Some((h, m.clone()));
+                    break;
+                }
+            }
+            let (h, m) = found.ok_or("биржа GGG: за последние часы нет данных")?;
+            let mut c = EXCHANGE.lock().map_err(|e| e.to_string())?;
+            c.hour = h;
+            c.markets = Some(m.clone());
+            (h, m)
+        }
+    };
+    let markets: Vec<Value> = all
+        .as_array()
+        .map(|a| a.iter().filter(|m| m.get("league").and_then(Value::as_str) == Some(league.as_str())).cloned().collect())
+        .unwrap_or_default();
+    Ok(serde_json::json!({ "hour": hour, "markets": markets }))
+}
+
+// Conquerors of Wraeclast: castles of the league (owner faction, strength, adjacency, flags); the CDN caches ~1 min
+#[tauri::command]
+async fn fetch_castles(league: String) -> Result<Value, String> {
+    get_json(poecdn_url(&["endgame-castles", &league])?.as_str(), &[])
+        .await
+        .map_err(|e| format!("замки GGG: {e}"))
+}
+
 // ---------- Build links (as Path of Building's BuildSiteTools.lua) ----------
 // A share link -> the URL of the raw PoB code. Only these hosts, only a plain id: no free-form URL is fetched.
 fn pob_download_url(link: &str) -> Option<String> {
@@ -304,6 +382,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             fetch_prices,
             fetch_leagues,
+            fetch_exchange,
+            fetch_castles,
             fetch_pob,
             img_prefetch,
             img_cache,
@@ -320,7 +400,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::pob_download_url;
+    use super::{pob_download_url, poecdn_url};
+
+    #[test]
+    fn poecdn_paths_are_encoded() {
+        let u = poecdn_url(&["endgame-castles", "Conquerors of Wraeclast"]).unwrap();
+        assert_eq!(u.as_str(), "https://web.poecdn.com/api/endgame-castles/Conquerors%20of%20Wraeclast");
+        let u = poecdn_url(&["endgame-castles", "../x?y"]).unwrap();
+        assert_eq!(u.as_str(), "https://web.poecdn.com/api/endgame-castles/..%2Fx%3Fy");
+    }
 
     #[test]
     fn build_links_map_to_raw_urls() {

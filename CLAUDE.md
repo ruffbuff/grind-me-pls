@@ -5,17 +5,17 @@
 ## Структура
 
 - `frontend/index.html` — разметка. Стили в `frontend/css/app.css`, код в `frontend/js/*.js`: обычные (не module) скрипты с общей глобальной областью, порядок подключения в конце `index.html` важен. Сборщика нет.
-  - `core.js` хранилище, состояние, загрузка RePoE, `safeUrl`/`openExternal`/`linkEl`; `builds.js` навигация, сайдбар, обзор; `pob.js` импорт PoB (код и ссылки); `equipment.js` слоты, поиск базы предмета (`dbItem`/`dataItem`); `gems.js`; `tree.js`; `notes.js`; `craft.js`; `tools.js` цены, сравнение, данные; `settings.js`; `agent.js`; `buildplanner.js`; `tooltips.js`; `main.js` старт.
+  - `core.js` хранилище, состояние, загрузка RePoE, `safeUrl`/`openExternal`/`linkEl`; `builds.js` навигация, сайдбар, обзор; `pob.js` импорт PoB (код и ссылки); `equipment.js` слоты, поиск базы предмета (`dbItem`/`dataItem`); `gems.js`; `tree.js`; `notes.js`; `craft.js`; `tools.js` цены (биржа GGG или poe.ninja), сравнение, данные; `castles.js` война за замки (схема по данным GGG); `settings.js`; `agent.js`; `buildplanner.js`; `tooltips.js`; `main.js` старт.
   - Динамические `import()` внутри `js/` пишутся от папки `js/`: `../vendor/...`.
 - В браузере интерфейс требует HTTP-сервера (модули и `fetch` не работают по `file://`).
 - `frontend/vendor/tree-core/` — движок дерева `@poe2-toolkit/tree-core` 3.6.2 (MIT, `LICENSE` внутри). Геометрия, дуги, правила выбора узлов, раскладка хаба.
 - `frontend/tree-assets/` — **игровые ассеты, не публикуются** (см. `.gitignore`): `data.json`, `classes.json`, атласы `assets/*.png`, арт центра `centre/*.png`, `version.json` с номером патча.
-- `src-tauri/src/main.rs` — Rust-команды: `fetch_prices` (poe.ninja, кэш 1 ч, пауза 3 с), `fetch_leagues`, `fetch_pob` (ссылка сайта билдов → сырой код PoB, только хосты из списка, как `BuildSiteTools.lua` в PoB), `save_key`/`load_key` (Windows Credential Manager; пустой ключ удаляет запись), `store_read`/`store_write` (JSON в папке данных, атомарная запись, копия `.json.bak`), `bp_list`/`bp_write` (папка Build Planner игры), `img_cache`/`img_prefetch` (кэш картинок). Плагин `tauri-plugin-opener`: внешние ссылки открываются через него (`openExternal`), webview сам `target=_blank` не открывает.
+- `src-tauri/src/main.rs` — Rust-команды: `fetch_prices` (poe.ninja, кэш 1 ч, пауза 3 с), `fetch_leagues`, `fetch_exchange`/`fetch_castles` (открытые данные GGG на web.poecdn.com), `fetch_pob` (ссылка сайта билдов → сырой код PoB, только хосты из списка, как `BuildSiteTools.lua` в PoB), `save_key`/`load_key` (Windows Credential Manager; пустой ключ удаляет запись), `store_read`/`store_write` (JSON в папке данных, атомарная запись, копия `.json.bak`), `bp_list`/`bp_write` (папка Build Planner игры), `img_cache`/`img_prefetch` (кэш картинок). Плагин `tauri-plugin-opener`: внешние ссылки открываются через него (`openExternal`), webview сам `target=_blank` не открывает.
 - `tools/tree-build/` — сборка ассетов дерева из игры (см. ниже).
 
 ## Команды
 
-- Проверка Rust: `cd src-tauri && cargo check`, тесты `cargo test` (разбор ссылок на билды).
+- Проверка Rust: `cd src-tauri && cargo check`, тесты `cargo test` (разбор ссылок на билды, пути web.poecdn.com).
 - **Место на диске:** `src-tauri/target` после сборки занимает 4–5 ГБ (в exe встраивается весь `frontend/`). При нехватке места сборка падает с os error 112: чистить `cargo clean`.
 - Отладочный exe: `npx tauri build --debug --no-bundle` → `src-tauri/target/debug/poe2-helper.exe`. В exe попадает весь `frontend/`, включая ассеты (около 160 МБ).
 - Пересборка ассетов дерева при новом патче (в `tools/tree-build`):
@@ -34,7 +34,9 @@
 | Предметы, камни (база) | `repoe-fork.github.io/poe2` (`uniques`, `base_items`, `skill_gems`) | `Last-Modified` у `base_items.min.json` |
 | Дерево пассивок, ассенданси, классы, иконки | Патч-сервер и CDN через `@poe2-toolkit/ggpk`, `tree-extractor` (MIT) → bundle в `tree-assets` | номер патча в `version.json` |
 | Иконки предметов и камней (в интерфейсе) | `image.ggpk.exposed/poe2/<путь>.dds?format=png` | сторонний сервис, иногда 500 |
-| Цены валют | `poe.ninja/poe2/api/economy/exchange/current/overview?league=…&type=Currency` | только через Rust, из браузера запрещён CORS |
+| Цены валют (по умолчанию) | Официальная биржа GGG: `web.poecdn.com/api/currency-exchange/poe2/<час, unix>` (все лиги, все пары за час, без OAuth). Цена в Exalted = объём B / объём A по паре, иначе через Divine. Названия по `Metadata/...` id из RePoE `base_items` (`CUR`) | только через Rust (`fetch_exchange`), час кэшируется |
+| Цены валют (запасной) | `poe.ninja/poe2/api/economy/exchange/current/overview?league=…&type=Currency` | только через Rust, из браузера запрещён CORS |
+| Война за замки | `web.poecdn.com/api/endgame-castles/<лига>` (новость GGG 13210): владельцы, фракции, сила, соседство, флаги `UnderAttack` и т. п. | Rust `fetch_castles`, CDN кэширует ~1 мин |
 | Модели агента | Claude: `GET /v1/models` (пагинация `after_id`); OpenAI: `GET /v1/models` | кнопка «Загрузить список моделей» |
 
 Текущая версия bundle: патч 1.0.0.5 (см. `version.json`).
@@ -72,6 +74,7 @@
 - Прайс-чек предметов через trade API (оверлей по горячей клавише, как Exiled Exchange 2).
 - Дерево: выбор Str/Dex/Int на узлах атрибутов и вариантных узлах в UI (движок умеет: `attributeChoices`, `variantChoices`), поиск по дереву (`searchNodes`), сводка статов выбранных узлов (`effectiveStatLines`), подсчёт очков движком (`pointUsage`).
 - CSP в `tauri.conf.json` (сейчас `null`).
+- OAuth GGG (персонажи, загрузка фильтров лута): публичный клиент, PKCE, redirect на `http://127.0.0.1:<порт>`. Регистрация новых приложений у GGG сейчас закрыта («unable to process new applications»). Требования: User-Agent `OAuth {clientId}/{version} (contact: ...)`, дисклеймер «not affiliated with or endorsed by Grinding Gear Games», лимиты по заголовкам `X-Rate-Limit-*`.
 - Этап 8: вход через локальный CLI (сначала проверить условия провайдера).
 - Пререквизиты и ограничения по самоцветам в дереве — проверить по движку, сейчас не выведены в UI.
 - Открытые вопросы из `PLAN.md`: платформы, язык интерфейса, свой DPS или движок PoB.

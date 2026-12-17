@@ -55,7 +55,7 @@ const DS={
 // ---------- Состояние ----------
 let S={builds:[blank("Мой билд")],cur:0,view:"build",tab:"overview"};
 let SET={provider:"claude",model:"claude-sonnet-5-5",models:{claude:[],openai:[]},remember:false,theme:"system",uiZoom:100,nodeScale:1.6};
-let KEY="",MAN={},DB=[],GEMS=[],GEMMAP=new Map(),TREE=null,ADJ=null;
+let KEY="",MAN={},DB=[],GEMS=[],GEMMAP=new Map(),TREE=null,ADJ=null,CUR={};
 let treeCls=0,treeAsc="",allocSet=new Set(),drag=null;
 let sureId=null,impGroup="own",usage={in:0,out:0},busy=false,lastPriceReq=0;
 const B=()=>S.builds[S.cur];
@@ -71,7 +71,7 @@ function saveNow(){clearTimeout(SAVE_T);SAVE_T=null;if(STORE_LOCKED)return;const
 // Flush a pending save when the window is hidden or closed
 addEventListener("visibilitychange",()=>{if(document.hidden&&SAVE_T)saveNow()});
 addEventListener("beforeunload",()=>{if(SAVE_T)saveNow()});
-function saveSettings(){const v={provider:SET.provider,model:SET.model,models:SET.models,remember:SET.remember,theme:SET.theme,uiZoom:SET.uiZoom,nodeScale:SET.nodeScale,league:SET.league||"",modelBy:SET.modelBy||{}};
+function saveSettings(){const v={provider:SET.provider,model:SET.model,models:SET.models,remember:SET.remember,theme:SET.theme,uiZoom:SET.uiZoom,nodeScale:SET.nodeScale,league:SET.league||"",priceSrc:SET.priceSrc||"ggg",poeAccount:SET.poeAccount||"",modelBy:SET.modelBy||{}};
  if(TAURI)invoke("store_write",{name:"settings",data:JSON.stringify(v)}).catch(()=>{});else localStorage.setItem("poe2h_settings",JSON.stringify(v))}
 async function loadState(){let raw=null,readErr=null;try{raw=TAURI?await invoke("store_read",{name:"builds"}):localStorage.getItem("poe2h")}catch(e){readErr=e}
  let p=null,parseErr=null;try{p=raw?JSON.parse(raw):null}catch(e){parseErr=e}
@@ -86,19 +86,21 @@ async function loadSettings(){try{const raw=TAURI?await invoke("store_read",{nam
 
 // ---------- Данные: загрузка, кэш, версии ----------
 const pickItems=(o,unique)=>Object.values(o).filter(v=>v.name&&GEAR.has(v.item_class)&&v.visual_identity?.dds_file&&v.release_state!=="unreleased").map(v=>({name:v.name,unique,cls:v.item_class,img:IMG+v.visual_identity.dds_file+"?format=png"}));
-function applyRepoe(r){DB=r.items;GEMS=r.gems;GEMMAP=new Map(GEMS.map(g=>[g.name.toLowerCase(),g]));if(r.mods)MODS=r.mods;if(r.bases)BASES=r.bases;if(typeof indexBP==="function")indexBP()}
+function applyRepoe(r){DB=r.items;GEMS=r.gems;GEMMAP=new Map(GEMS.map(g=>[g.name.toLowerCase(),g]));if(r.mods)MODS=r.mods;if(r.bases)BASES=r.bases;if(r.cur)CUR=r.cur;if(typeof indexBP==="function")indexBP()}
 function compactMods(raw){return Object.entries(raw).filter(([k,v])=>v.domain==="item"&&(v.generation_type==="prefix"||v.generation_type==="suffix"))
  .map(([k,v])=>({id:k,name:v.name||"",gen:v.generation_type,grp:(v.groups&&v.groups[0])||v.type||k,rl:v.required_level||0,sw:(v.spawn_weights||[]).map(x=>[x.tag,x.weight]),text:(v.text||"").replace(/\[([^\]|]+)\|?([^\]]*)\]/g,(_,a,b)=>b||a)}))}
+// Non-gear items (currency, omens, splinters, runes...) by game id: the official exchange names markets by these ids
+function compactCur(b){const o={};for(const[id,v]of Object.entries(b))if(v.name&&!GEAR.has(v.item_class)&&v.release_state!=="unreleased")o[id]=[v.name,v.visual_identity?.dds_file?IMG+v.visual_identity.dds_file+"?format=png":""];return o}
 function compactBases(b){return Object.values(b).filter(v=>v.name&&GEAR.has(v.item_class)&&v.release_state!=="unreleased").map(v=>({name:v.name,cls:v.item_class,tags:v.tags||[],dl:v.drop_level||0}))}
 async function loadCached(){try{const r=await DS.get("repoe");if(r&&r.items)applyRepoe(r);MAN=(await DS.get("manifest"))||{}}catch(e){console.warn("cache",e);MAN={}}}
 async function refreshData(force){
  flash("Проверяю данные…");const errs=[];let changed=false;
  try{let rv=null;try{const h=await timeout(fetch(DATA+"base_items.min.json",{method:"HEAD"}),8000);rv=h.ok?h.headers.get("last-modified"):null}catch(e){}
-  if(force||!DB.length||!MODS.length||!MODS[0].grp||!GEMS.some(g=>g.seg)||!MAN.repoe||(rv&&MAN.repoe.version!==rv)){
+  if(force||!DB.length||!MODS.length||!MODS[0].grp||!GEMS.some(g=>g.seg)||!Object.keys(CUR).length||!MAN.repoe||(rv&&MAN.repoe.version!==rv)){
    const [u,b,g]=await Promise.all([fetchJSON("uniques"),fetchJSON("base_items"),fetchJSON("skill_gems")]);
    const supName={};Object.values(g).forEach(x=>{if(x.base_item?.id&&x.base_item?.display_name)supName[x.base_item.id]=x.base_item.display_name});
    const MODSRAW=await fetchJSON("mods");
-   const r={mods:compactMods(MODSRAW),bases:compactBases(b),items:[...pickItems(u,true),...pickItems(b,false)],
+   const r={mods:compactMods(MODSRAW),bases:compactBases(b),cur:compactCur(b),items:[...pickItems(u,true),...pickItems(b,false)],
     gems:Object.values(g).filter(x=>x.base_item?.display_name&&x.icon_dds_file&&x.base_item.release_state!=="unreleased").map(x=>({name:x.base_item.display_name,icon:IMG+x.icon_dds_file+"?format=png",seg:segOf(x.base_item.id),t:x.gem_type||"",c:x.color||"",sup:(x.recommended_supports||[]).map(id=>supName[id]).filter(Boolean)}))};
    applyRepoe(r);await DS.set("repoe",r);MAN.repoe={version:rv||"",at:Date.now()};changed=true}}
  catch(e){errs.push("база RePoE: "+e.message)}

@@ -157,9 +157,15 @@
    <div class="card">
     <h2>Цены валют</h2>
     <small id="priceInfo"></small>
-    <div class="row"><button id="priceRefresh">Обновить цены</button></div>
+    <div class="row"><label class="inl">Источник <select id="priceSrc"><option value="ggg">Официальная биржа GGG</option><option value="ninja">poe.ninja</option></select></label><button id="priceRefresh">Обновить цены</button></div>
     <div id="priceBase" class="priceBase"></div>
     <div id="priceTable"></div>
+   </div>
+   <div class="card">
+    <h2>Война за замки</h2>
+    <small id="castleInfo"></small>
+    <div class="row"><label class="inl">Мой аккаунт <input id="poeAccount" placeholder="Имя#1234" autocomplete="off"></label><button id="castleRefresh">Обновить</button></div>
+    <div id="castleBox" class="castleBox"></div>
    </div>
    <div class="card">
     <h2>Сравнение билдов</h2>
@@ -291,6 +297,7 @@
 <script src="js/notes.js"></script>
 <script src="js/craft.js"></script>
 <script src="js/tools.js"></script>
+<script src="js/castles.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/agent.js"></script>
 <script src="js/buildplanner.js"></script>

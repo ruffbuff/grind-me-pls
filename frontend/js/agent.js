@@ -18,8 +18,8 @@ const TOOLS=[
   run:({query})=>{if(!TREE)return{error:"дерево не загружено"};const b=B(),q=String(query).toLowerCase();
    return Object.entries(TREE.nodes).filter(([id,n])=>(!n.a||n.a===b.tree.asc)&&n.n.toLowerCase().includes(q)).slice(0,10)
     .map(([id,n])=>({id,name:n.n,kind:n.k,stats:n.st,allocated:b.tree.nodes.includes(id)}))}},
- {name:"get_prices",description:"Цены валют с poe.ninja за текущую лигу, в основной валюте. query необязателен.",params:{query:{type:"string"}},required:[],
-  run:async({query})=>{const d=await loadPrices(false);return{primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,volume:Math.round(l.volume)}))}}},
+ {name:"get_prices",description:"Цены валют за текущую лигу (официальная биржа GGG за последний час или poe.ninja, по настройке), в основной валюте primary. query необязателен.",params:{query:{type:"string"}},required:[],
+  run:async({query})=>{const d=await loadPrices(false);return{source:d.src==="ggg"?"GGG currency exchange, last hour":"poe.ninja",primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,volume:Math.round(l.volume)}))}}},
  {name:"search_mods",description:"Семейства модов, которые могут выпасть на основе при данном уровне предмета: лучший доступный тир, число тиров. Настоящие веса модов PoE2 скрыты, поэтому точных шансов нет: estimate_pct — грубая оценка при равных весах семейств. gen: prefix или suffix, необязательно.",params:{base:{type:"string"},ilvl:{type:"number"},gen:{type:"string"}},required:["base","ilvl"],
   run:({base,ilvl,gen})=>{const b=baseByName(base)||BASES.find(x=>x.name.toLowerCase().includes(String(base).toLowerCase()));if(!b)return{error:"база не найдена"};
    if(!MODS.length)return{error:"моды ещё не загружены"};
