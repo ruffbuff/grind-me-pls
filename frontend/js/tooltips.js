@@ -45,48 +45,6 @@ function showGemTip(name,x,y){if(!GEMDATA){loadGemData().then(d=>{if(d)showGemTi
  const t=gemTooltipByName(name);if(!t)return;if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
  TIP.textContent="";TIP.className="tip poe gtip";renderTT(TIP,t);TIP.hidden=false;positionTip(x,y)}
 function gemHover(node,name){node.onmouseenter=e=>showGemTip(name,e.clientX,e.clientY);node.onmousemove=e=>positionTip(e.clientX,e.clientY);node.onmouseleave=hideTip}
-// Редактор модов предмета из базы: моды подбираются по тегам основы (как в игре) и уровню предмета, значения — в диапазонах мода
-function modText(m,vals){let i=0;const line=(m.stats||[])[0]||m.name||"";return line.replace(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g,(_,a,b)=>String(vals&&vals[i]!==undefined?vals[i++]:(i++,a)))}
-function eligibleMods(name,ilvl){const it=ITEMDATA.items[name];const tags=new Set(it&&it.tags||[]);
- return Object.entries(ITEMDATA.mods).filter(([,m])=>m.domain==="Item"&&(m.generationType==="Prefix"||m.generationType==="Suffix")&&(m.level||0)<=ilvl&&(m.spawnWeights||[]).some(w=>w.weight>0&&tags.has(w.tag))).map(([id,m])=>({id,m}))}
-function modLimits(list){const pre=list.filter(x=>ITEMDATA.mods[x.id]&&ITEMDATA.mods[x.id].generationType==="Prefix").length,suf=list.length-pre;return{pre,suf}}
-let MODSLOT=null,MODFILT="all";
-function openModEditor(slot){const it=B().items[slot];if(!it||!ITEMDATA)return;MODSLOT=slot;MODFILT="all";$("#modFind").value="";
- document.querySelectorAll(".modFilter button").forEach(x=>x.classList.toggle("on",x.dataset.f==="all"));
- const v=ITEMDATA.items[it.name];const ok=!!v&&(v.rarity==="normal"||v.rarity==="unique");
- $("#modTitle").textContent=`${it.name} · моды`;
- $("#modNote").textContent=!ok?"Для этого предмета нет данных о модах.":(v.rarity==="unique"?"Моды уникала в данных игры не указаны: выберите их вручную справа (поиск по тексту). Значения меняются внутри диапазона мода.":"Слева — моды предмета, справа — подходящие по тегам основы и уровню. Значения меняются внутри диапазона мода.");
- $("#modDone").onclick=()=>{$("#modDlg").close();renderSlots();renderOverview()};
- $("#modDlg").showModal();renderModCur();renderModList()}
-function renderModCur(){const it=B().items[MODSLOT];const box=$("#modCur");box.textContent="";if(!it)return;const cur=it.mods||[];
- if(!cur.length)box.append(el("small","Модов пока нет. Выберите подходящие справа.","modEmpty"));
- cur.forEach((cm,idx)=>{const m=ITEMDATA.mods[cm.id]||{};const pre=m.generationType==="Prefix";
-  const card=el("div","","modCard "+(pre?"pre":"suf"));
-  card.append(el("div",m.generationType==="Unique"?"Уникальный":pre?"Префикс":"Суффикс","modTag"));
-  card.append(el("div",modText(m,cm.values),"modLine"));
-  const row=el("div","","modVals");
-  (cm.values||[]).forEach((val,k)=>{const r=(m.rolls||[])[k]||{};const inp=el("input");inp.type="number";inp.value=val;
-   if(r.min!==undefined){inp.min=r.min;inp.max=r.max;row.append(el("small",`${r.min}–${r.max}`,"modRange"))}
-   inp.onchange=()=>{cm.values[k]=+inp.value;it.mods=cur;save();renderModCur();renderSlots()};row.append(inp)});
-  card.append(row);
-  const x=el("button","Убрать мод","modRm");x.onclick=()=>{cur.splice(idx,1);it.mods=cur;save();renderModCur();renderModList();renderSlots()};card.append(x);
-  box.append(card)});
- const lim=modLimits(cur);const uq=ITEMDATA.items[it.name]&&ITEMDATA.items[it.name].rarity==="unique";$("#modLimit").textContent=uq?`Выбрано модов: ${cur.length}. Для уникала лимита нет.`:`Префиксы ${lim.pre}/3 · суффиксы ${lim.suf}/3`}
-function renderModList(){const it=B().items[MODSLOT];const box=$("#modList");box.textContent="";if(!it)return;
- const v=ITEMDATA.items[it.name];if(!v){box.append(el("small","Для этого предмета нет данных о модах."));return}
- const uniq=v.rarity==="unique";
- const cur=it.mods||[];const lim=modLimits(cur);
- const used=new Set(cur.map(x=>ITEMDATA.mods[x.id]&&ITEMDATA.mods[x.id].group));
- const q=$("#modFind").value.trim().toLowerCase();
- const pool=uniq?Object.entries(ITEMDATA.mods).filter(([,m])=>m.domain==="Item"&&m.generationType==="Unique").map(([id,m])=>({id,m})):eligibleMods(it.name,it.ilvl||80);
- const rows=pool.filter(({id,m})=>!cur.some(c=>c.id===id)&&(uniq||!used.has(m.group))&&(MODFILT==="all"||m.generationType===MODFILT)&&(!q||modText(m,null).toLowerCase().includes(q)));
- rows.sort((a,b)=>(b.m.level||0)-(a.m.level||0));
- rows.slice(0,300).forEach(({id,m})=>{const pre=m.generationType==="Prefix";const full=uniq?false:(pre?lim.pre>=3:lim.suf>=3);
-  const r=el("button","","modOpt"+(full?" full":""));r.disabled=full;
-  r.append(el("span",modText(m,null),"moTxt"),el("small",`${uniq?"Уникальный":pre?"Префикс":"Суффикс"} · ур. ${m.level||0}${full?" · нет места":""}`));
-  r.onclick=()=>{cur.push({id,values:(m.rolls||[]).map(x=>x.max)});it.mods=cur;it.rarity="rare";save();renderModCur();renderModList();renderSlots()};
-  box.append(r)});
- if(!rows.length)box.append(el("small","Ничего не подходит под фильтр."))}
 $("#modFind").oninput=()=>renderModList();
 document.querySelectorAll(".modFilter button").forEach(b=>b.onclick=()=>{MODFILT=b.dataset.f;document.querySelectorAll(".modFilter button").forEach(x=>x.classList.toggle("on",x===b));renderModList()});
 $("#modBtn").onclick=()=>{$("#pickDlg").close();openModEditor(slot)};

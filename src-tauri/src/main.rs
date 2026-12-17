@@ -386,7 +386,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
-            analysis::calculate_pob, analysis::estimate_trade, analysis::trade_stats,
+            analysis::save_comparison, analysis::calculate_pob, analysis::estimate_trade, analysis::trade_stats,
             trade::trade_payload, trade::show_trade, trade::trade_hotkey,
             fetch_prices,
             fetch_leagues,

@@ -221,3 +221,31 @@ mod tests {
         assert_eq!(super::wait_seconds(&h), 45);
     }
 }
+
+#[tauri::command]
+pub fn save_comparison(app: tauri::AppHandle, png: String) -> Result<String, String> {
+    use base64::Engine;
+    use tauri::Manager;
+    if png.len() > 8 * 1024 * 1024 {
+        return Err("Слишком большой PNG".into());
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(png)
+        .map_err(|e| e.to_string())?;
+    if !bytes.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
+        return Err("Неверный формат PNG".into());
+    }
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_millis();
+    let file = dir.join(format!("PoE2-Helper-{stamp}.png"));
+    let mut out = std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&file)
+        .map_err(|e| e.to_string())?;
+    out.write_all(&bytes).map_err(|e| e.to_string())?;
+    Ok(file.display().to_string())
+}

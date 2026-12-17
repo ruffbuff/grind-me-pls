@@ -40,7 +40,8 @@ async function loadPrices(force){const src=priceSrc();let c=null;try{c=JSON.pars
  return data}
 // Цены: каждая валюта картинкой, сумма в выбранной базе (по умолчанию Divine). Пересчёт: цена валюты / цена базы в основной валюте.
 const PRICE_BASE_KEY="poe2h_pricebase";
-function fmtPrice(x){if(!isFinite(x)||x<=0)return"—";if(x>=100)return Math.round(x).toLocaleString("ru");if(x>=1)return x.toFixed(2);if(x>=0.01)return x.toFixed(3);return"1 / "+Math.round(1/x)}
+function shortAmount(x){const i=[1e12,1e9,1e6,1e3].findIndex(n=>Math.abs(x)>=n);return i<0?Math.round(x).toLocaleString("ru"):(x/[1e12,1e9,1e6,1e3][i]).toLocaleString("ru",{maximumFractionDigits:2})+" "+["трлн","млрд","млн","тыс."][i]}
+function fmtPrice(x){if(Number.isFinite(x)&&x>=1000)return shortAmount(x);if(!isFinite(x)||x<=0)return"—";if(x>=100)return Math.round(x).toLocaleString("ru");if(x>=1)return x.toFixed(2);if(x>=0.01)return x.toFixed(3);return"1 / "+Math.round(1/x)}
 function selectedPriceBase(d){
  return d.lines.find(l=>l.id===localStorage.getItem(PRICE_BASE_KEY)&&l.price>0)||d.lines.find(l=>(l.id==="divine"||l.id===CX_DIV)&&l.price>0)||null;
 }
@@ -57,9 +58,10 @@ function renderPriceCards(d){displayedMarket=d;const t=$("#priceTable");t.textCo
   if(l.icon){const im=pic(l.icon);im.className="pcImg";c.append(im)}
   c.append(el("b",l.name,"pcName"));
   const v=base&&denom>0?l.price/denom:l.price;
+  c.title="Курс "+v.toLocaleString("ru",{maximumSignificantDigits:15})+" · оборот "+(base&&denom>0?l.volume/denom:l.volume).toLocaleString("ru",{maximumSignificantDigits:15});
   c.append(el("div",base?fmtPrice(v):fmtPrice(l.price),"pcVal"));
   c.append(el("small",base?base.name:d.primary,"pcUnit"));
-  c.append(el("small",`оборот ${Math.round(base&&denom>0?l.volume/denom:l.volume).toLocaleString("ru")} ${base?base.name:d.primary}`,"pcVol"));
+  c.append(el("small",`оборот ${shortAmount(base&&denom>0?l.volume/denom:l.volume)} ${base?base.name:d.primary}`,"pcVol"));
   t.append(c)})}
 async function showPrices(force){const info=$("#priceInfo"),t=$("#priceTable");t.textContent="";info.textContent="Загружаю…";
  try{const d=await loadPrices(force);info.textContent=d.src==="ggg"?`Лига ${league()}. Официальная биржа GGG, торги за час с ${new Date(d.hour).toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"})}. Цена: средний курс сделок за час.`:`Лига ${league()}. poe.ninja, обновлено ${new Date(d.at).toLocaleString("ru")}.`;renderPriceCards(d)}

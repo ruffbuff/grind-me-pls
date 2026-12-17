@@ -36,6 +36,7 @@ function characterBonuses(b){
   const it=b.items[slot];if(!it)continue;
   if(it.text)parseItem(it.text).mods.forEach(line=>readBonus(gear,line));
   else if(it.plannerStats)for(const m of plannerLines(it))addBonus(gear,m.key,m.value);
+  else if(it.mods?.length&&ITEMDATA)for(const m of it.mods)modText(ITEMDATA.mods[m.id]||{},m.values).split("\n").forEach(line=>readBonus(gear,line));
   else unknown.push(slot);
  }
  if(TREE&&DATAX&&CORE){

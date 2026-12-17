@@ -20,6 +20,19 @@ if(!desktop){
  await p.evaluate(async()=>{
   await loadGemData();await loadItemData();
   const check=(v,msg)=>{if(!v)throw Error(msg)};
+  check(shortAmount(1234567).includes('млн')&&fmtPrice(1000).includes('тыс.'),'compact prices');
+  check(labDelta(0,5)==='+5'&&labDelta(20,25).includes('25%'),'DPS change');
+  const boot={name:'Iron Greaves',rarity:'Normal',ilvl:50};
+  const groups=modFamilies(boot);
+  const life=groups.filter(g=>g[0].m.group==='IncreasedLife');
+  check(life.length===1&&life[0].length>1&&life[0].every(t=>t.m.level<=50),'eligible life tiers');
+  check(!availableTier(life[0][0],[{id:life[0][1].id}]),'conflicting family');
+  check(!modFamilies({...boot,rarity:'Unique'}).length,'unique restrictions');
+  const testMod={stats:['5% increased Light Radius','+(10-20) to Accuracy Rating'],rolls:[{min:5,max:5},{min:10,max:20}]};
+  check(modText(testMod,[5,15]).includes('+15 to Accuracy'),'hybrid roll');
+  setTab('notes');$('#notesEdit').click();$('#notes').value='test';$('#notes').dispatchEvent(new Event('input'));
+  check($('#notesView').hidden&&$('#notes').value==='test','single editor');
+  $('#notesEdit').click();check($('#notesView').textContent==='test','preview');B().notes='';renderNotes();
   const summary=marketSummary({prices:[{currency:'divine',amount:99},{currency:'chaos',amount:3},{currency:'chaos',amount:1}]});
   check(summary.median===2&&summary.currency==='chaos'&&!marketSummary({prices:[]}),"currency isolation");
   check(pickItems(['Flask','Charm'].map(item_class=>({item_class,name:item_class,visual_identity:{dds_file:'x'}})),true).length===2,'flask and charm catalogue');

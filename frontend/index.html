@@ -2,6 +2,7 @@
 <script type="importmap">{"imports":{"@poe2-toolkit/tree-core":"./vendor/tree-core/index.js","@poe2-toolkit/ggpk/stat-descriptions":"./vendor/pkgs/stat-descriptions.js","@poe2-toolkit/mod-extractor/rolls":"./vendor/pkgs/rolls.js"}}</script>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/compact.css">
+<link rel="stylesheet" href="css/six.css">
 </head><body>
 
 <header class="top">
@@ -137,9 +138,9 @@
 
    <div class="tab" id="tab-notes">
     <div class="card">
-     <h2>Заметки</h2>
+     <div class="row"><h2>Заметки</h2><small id="noteCount"></small><button id="notesEdit">Редактировать</button></div>
      <div id="notesView" class="notesview"></div>
-     <button id="notesEdit">Редактировать</button>
+
      <div id="notesBox" hidden><textarea id="notes" rows="14" aria-label="Заметки, порядок пассивок, что купить" placeholder="Заметки, порядок пассивок, что купить"></textarea></div>
     </div>
    </div>
@@ -148,7 +149,7 @@
   <!-- Инструменты: не зависят от билда -->
   <section class="view" id="view-tools"><nav class="toolTabs" aria-label="Инструменты">
     <button data-tool="prices">Биржа</button><button data-tool="castles">Замки</button><button data-tool="compare">Сравнение</button><button data-tool="pob">Расчёт PoB</button><button data-tool="dps">Калькулятор DPS</button></nav>
-    <div class="card toolpage" id="tool-pob"><div class="row"><h2>Path of Building 2</h2><span id="calcName"></span></div>
+    <div class="card toolpage" id="tool-pob"><div class="row"><h2>Path of Building 2</h2><span id="calcName"></span><button id="labOpen" class="primary">Проверить улучшение</button></div>
     <div class="row"><select id="calcMode" aria-label="Источник расчёта"></select><select id="calcSkill" aria-label="Основное умение"></select><label class="inl">Уровень камней <input type="number" id="calcLevel" min="1" max="40" value="20"></label><button class="primary" id="runCalc">Рассчитать</button></div><small id="calcHint"></small><div id="calcResult"></div></div>
    <div class="grid2">
     <div class="card">
@@ -276,7 +277,7 @@
 </div>
 
 <dialog id="modDlg"><div class="modwrap">
- <div class="modHead"><h2 id="modTitle"></h2><button id="modDone">Готово</button></div>
+ <div class="modHead"><h2 id="modTitle"></h2><label class="inl">Ур. предмета <input id="modLevel" type="number" min="1" max="100" style="width:68px"></label><button id="modDone">Готово</button></div>
  <small id="modNote"></small>
  <div class="modCols">
   <section class="modCurCol"><h3>Моды предмета</h3><div id="modCur" class="modCur"></div><small id="modLimit"></small></section>
@@ -319,8 +320,10 @@
 <script src="js/agent.js"></script>
 <script src="vendor/fflate.js"></script>
 <script src="js/buildplanner.js"></script>
+<script src="js/affixes.js"></script>
 <script src="js/tooltips.js"></script>
 <script src="js/calculation.js"></script>
+<script src="js/lab.js"></script>
 <script src="js/market.js"></script>
 <script src="js/main.js"></script>
 </body></html>

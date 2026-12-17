@@ -1,0 +1,30 @@
+*{scrollbar-width:none!important}
+*::-webkit-scrollbar{display:none!important;width:0;height:0}
+:root[data-theme=dark]{--bg:#0e121b;--panel:#181f2d;--ink:#e7edf7;--dim:#a1aec4;--gold:#eec584;--mod:#aebffe;--line:#313c50}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e121b;--panel:#181f2d;--ink:#e7edf7;--dim:#a1aec4;--gold:#eec584;--mod:#aebffe;--line:#313c50}}
+.top{background:var(--panel);box-shadow:0 3px 14px #0001}
+.top h1{letter-spacing:.4px}
+button.primary{background:var(--gold);color:var(--bg);font-weight:650;border-color:transparent}
+button.primary:hover{filter:brightness(1.09)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#tab-notes>.card{display:grid;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - 112px);gap:10px}
+#notesEdit,#labClose,#labOpen{margin-left:auto}
+#notesBox,#notesView{min-height:0;overflow:auto}
+#notesBox[hidden],#notesView[hidden],#upgradeLab [hidden]{display:none!important}
+#notes{height:100%;width:100%;resize:none;padding:18px;font:15px/1.65 "Segoe UI",sans-serif}
+#notesView{overflow-wrap:anywhere;line-height:1.6}
+.modCard select{min-width:0;width:120px;flex:1}
+.modLine{white-space:pre-line}
+.modVals{flex-wrap:wrap}
+#upgradeLab{width:min(1060px,96vw);max-height:93vh;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px;overflow:auto}
+#upgradeLab::backdrop{background:#050813bb}
+.labGrid{display:grid;grid-template-columns: minmax(260px,32%) 1fr;gap:22px;margin-top:12px}
+.labGrid section{min-width:0}
+.labGrid label:not(.inl){display:grid;gap:5px;margin-bottom:10px;flex:1;min-width:0;color:var(--dim)}
+.labGrid select,.labGrid textarea,.labGrid input[type=number]{width:100%;min-width:0}
+#labItem{margin:8px 0;resize:vertical}
+#labCanvas{display:block;width:100%;border-radius:8px}
+#labExplain{line-height:1.55;color:var(--dim);margin:10px 0}
+#labRun{margin:10px 0}
+#labStatus{color:var(--gold)}
+@media(max-width:740px){.labGrid{grid-template-columns:1fr}}

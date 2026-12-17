@@ -57,7 +57,7 @@ const DS={
 
 // ---------- Состояние ----------
 let S={builds:[blank("Мой билд")],cur:0,view:"build",tab:"overview"};
-let SET={provider:"claude",model:"claude-sonnet-5-5",models:{claude:[],openai:[]},remember:false,theme:"system",uiZoom:100,nodeScale:1.6};
+let SET={provider:"claude",model:"claude-sonnet-5-5",models:{claude:[],openai:[]},remember:false,theme:"dark",uiZoom:100,nodeScale:1.6};
 let KEY="",MAN={},DB=[],GEMS=[],GEMMAP=new Map(),TREE=null,ADJ=null,CUR={};
 let treeCls=0,treeAsc="",allocSet=new Set(),drag=null;
 let sureId=null,impGroup="own",usage={in:0,out:0},busy=false,lastPriceReq=0;

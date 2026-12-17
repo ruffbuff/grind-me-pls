@@ -17,5 +17,13 @@ for key in ("Life Mana EnergyShield Armour Evasion Strength Str Dex Int Spirit F
 end
 result.items=0
 for _,slot in pairs(build.itemsTab.slots) do if (slot.selItemId or 0)>0 then result.items=result.items+1 end end
+result.target=build.configTab.input.enemyIsBoss
+result.unparsed=0
+for _,slot in pairs(build.itemsTab.slots) do
+ local item=build.itemsTab.items[slot.selItemId or 0]
+ for _,line in ipairs(item and item.explicitModLines or {}) do
+  if line.extra then result.unparsed=result.unparsed+1 end
+ end
+end
 assert(result.Life,"No output")
 out(require("dkjson").encode(result))
