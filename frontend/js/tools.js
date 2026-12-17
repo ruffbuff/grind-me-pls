@@ -55,7 +55,7 @@ function renderPriceCards(d){const t=$("#priceTable");t.textContent="";
   const v=base&&denom>0?l.price/denom:l.price;
   c.append(el("div",base?fmtPrice(v):fmtPrice(l.price),"pcVal"));
   c.append(el("small",base?base.name:d.primary,"pcUnit"));
-  c.append(el("small",`объём ${Math.round(l.volume).toLocaleString("ru")}`,"pcVol"));
+  c.append(el("small",`оборот ${Math.round(base&&denom>0?l.volume/denom:l.volume).toLocaleString("ru")} ${base?base.name:d.primary}`,"pcVol"));
   t.append(c)})}
 async function showPrices(force){const info=$("#priceInfo"),t=$("#priceTable");t.textContent="";info.textContent="Загружаю…";
  try{const d=await loadPrices(force);info.textContent=d.src==="ggg"?`Лига ${league()}. Официальная биржа GGG, торги за час с ${new Date(d.hour).toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"})}. Цена: средний курс сделок за час.`:`Лига ${league()}. poe.ninja, обновлено ${new Date(d.at).toLocaleString("ru")}.`;renderPriceCards(d)}
