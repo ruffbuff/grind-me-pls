@@ -16,4 +16,14 @@ assert.ok(Math.abs(equipped.CombinedDPS-42.56)<0.001);
 const changed=calculate(input.replace("+23% to Cold Resistance","+17% to Cold Resistance"));
 assert.equal(changed.ColdResist,-33);
 assert.equal(changed.CombinedDPS,equipped.CombinedDPS);
-console.log("PoB fixture and resistance delta passed");
+const paths=Array.from({length:12},(_,i)=>i%2?"44871":"4739");
+const batch=calculate("PATHS "+paths.join(";")+"\n"+input);
+assert.equal(batch.length,12);
+for(const [i,row] of batch.entries()){
+ assert.ok(!row.invalid);
+ assert.equal(row.EnergyShield,i%2?10:0);
+ assert.equal(row.CombinedDPS,i%2?42.56:46.76);
+}
+const single=calculate(input.replace('nodes=""','nodes="4739"'));
+assert.deepEqual(batch[0],single);
+console.log("PoB fixture, delta, 12-route isolation and standalone parity passed");

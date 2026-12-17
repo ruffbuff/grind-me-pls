@@ -33,6 +33,13 @@ if(!desktop){
   setTab('notes');$('#notesEdit').click();$('#notes').value='test';$('#notes').dispatchEvent(new Event('input'));
   check($('#notesView').hidden&&$('#notes').value==='test','single editor');
   $('#notesEdit').click();check($('#notesView').textContent==='test','preview');B().notes='';renderNotes();
+  const before={CombinedDPS:100,Life:100,skill:'A'};
+  const rows=[{path:['a','b'],r:{...before,CombinedDPS:115,Life:98}},{path:['c'],r:{...before,CombinedDPS:110,Life:102}},{path:['d'],r:{...before,invalid:true}}];
+  check(routeRank(before,rows,'CombinedDPS',[],false).rows[0].path.length===2,'absolute DPS');
+  check(routeRank(before,rows,'CombinedDPS',[],true).rows[0].path[0]==='c','DPS per point');
+  const safe=routeRank(before,rows,'CombinedDPS',['Life'],false);
+  check(safe.rows.length===1&&safe.excluded.invalid===1&&safe.excluded.loss===1,'safety filters');
+  check(routeRank(before,rows,'Life',[],false).excluded.flat===1,'no improvement');
   const summary=marketSummary({prices:[{currency:'divine',amount:99},{currency:'chaos',amount:3},{currency:'chaos',amount:1}]});
   check(summary.median===2&&summary.currency==='chaos'&&!marketSummary({prices:[]}),"currency isolation");
   check(pickItems(['Flask','Charm'].map(item_class=>({item_class,name:item_class,visual_identity:{dds_file:'x'}})),true).length===2,'flask and charm catalogue');

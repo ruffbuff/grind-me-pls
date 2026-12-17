@@ -28,3 +28,10 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #labRun{margin:10px 0}
 #labStatus{color:var(--gold)}
 @media(max-width:740px){.labGrid{grid-template-columns:1fr}}
+
+#labTree fieldset{border:1px solid var(--line);border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:8px}
+#labTree progress{display:block;width:100%;margin-top:8px;accent-color:var(--gold)}
+#labTree legend{color:var(--dim)}
+#routeChoice{min-width:0}
+#routePick{font-weight:600;color:var(--gold)}
+#labStatus{overflow-wrap:anywhere}

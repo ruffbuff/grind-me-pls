@@ -8,22 +8,32 @@ lab.innerHTML=`<div class="row"><h2>Проверить улучшение</h2><b
 <label>Что проверить<select id="labType"><option value="gear">Замена снаряжения</option><option value="tree">Путь по дереву</option></select></label>
 <div id="labGear"><select id="labSlot" aria-label="Слот"></select><textarea id="labItem" rows="6" placeholder="Вставьте предмет из игры на английском или перетащите текст"></textarea>
 <label class="inl"><input type="checkbox" id="labPrice">Запросить цену на рынке GGG</label></div>
-<div id="labTree" hidden><label>Бюджет очков<select id="labBudget"><option>1</option><option>2</option><option>3</option></select></label>
-<small>Проверяем до 10 кратчайших путей на основном дереве. Критерий — DPS выбранного умения. Каждый вариант требует отдельного расчёта.</small></div>
+<div id="labTree" hidden>
+<div class="row"><label>Очки<select id="labBudget"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+<label>Поиск<select id="labScope"><option value="0">Все пути</option><option value="24">Первые 24</option><option value="60">Первые 60</option></select></label></div>
+<label>Цель<select id="labMetric"></select></label>
+<label>Сортировка<select id="labOrder"><option value="total">Общий прирост</option><option value="point">Прирост за очко</option></select></label>
+<fieldset><legend>Не снижать</legend>
+<label class="inl"><input type="checkbox" id="guardDps">DPS</label>
+<label class="inl"><input type="checkbox" id="guardHit">Макс. физ. удар</label>
+<label class="inl"><input type="checkbox" id="guardRes">Сопротивления</label></fieldset>
+<small>Один кратчайший путь к каждому доступному узлу основной ветки. Проходные узлы входят в бюджет.</small>
+<progress id="routeProgress" hidden></progress></div>
 <div class="row"><button id="labRun" class="primary">Сравнить</button><button id="labStop" hidden>Остановить</button></div>
 <small id="labStatus" role="status"></small></section>
-<section><canvas id="labCanvas" width="1080" height="800" hidden></canvas>
+<section><label id="routeChoice" hidden>Результаты<select id="routePick"></select></label><canvas id="labCanvas" width="1080" height="800" hidden></canvas>
 <div id="labExplain">Используется текущий билд, включая правки. У всех камней один уровень и качество 0%. Проверьте класс, уровень персонажа и активный комплект. Оригинальный XML PoB не меняется.</div>
 <div id="labActions" hidden><button id="labPNG">Сохранить PNG</button> <button id="labAsk">Обсудить с агентом</button> <button id="labApply" class="primary">Применить путь</button></div></section></div>`;
 document.body.append(lab);
-let labSeq=0;
+for(const [key,name] of Object.entries(routeMetrics))$("#labMetric").add(new Option(name,key));
+let labSeq=0,baseCache=null;
 function resetLab(){
- labSeq++;$("#labCanvas").hidden=$("#labActions").hidden=$("#labStop").hidden=true;
+ labSeq++;$("#routeProgress").hidden=$("#routeChoice").hidden=true;$("#labCanvas").hidden=$("#labActions").hidden=$("#labStop").hidden=true;
  $("#labRun").disabled=false;$("#labStatus").textContent="";
  $("#labExplain").textContent="Текущий билд · уровень "+(B().level||1)+" · комплект "+wsOf(B())+" · качество камней 0%. Исходный XML PoB не используется. Расчёт учитывает только распознанные эффекты.";
  $("#labTree").hidden=$("#labType").value!=="tree";$("#labGear").hidden=!$("#labTree").hidden;
 }
-lab.oninput=resetLab;lab.onclose=resetLab;
+lab.oninput=e=>{if(e.target.id!=="routePick"){routeReport=null;resetLab()}};lab.onclose=resetLab;
 $("#labClose").onclick=()=>lab.close();
 $("#labStop").onclick=()=>{resetLab();$("#labStatus").textContent="Отменено. Текущий вызов PoB может ещё завершаться."};
 $("#labOpen").onclick=()=>{
@@ -36,7 +46,7 @@ function passivePaths(b,budget){
  const t=b.tree,start=Number(TREE.starts[t.cls]),allocated=new Set([...t.nodes.map(String),String(start)]);
  const cur={attributeChoices:t.attr||{},variantChoices:t.variants||{},allocated:[...allocated].map(Number),weaponSets:t.ws||{}};
  const graph=CORE.buildTreeGraph(DATAX,start,new Set(cur.allocated)),seen=new Set(allocated),paths=[];
- const limit=+$("#tTotal").value||((DATAX.points?.basic||123)+CORE.passivePointBonus(DATAX,cur.allocated,cur.variantChoices));
+ const limit=+t.total||((DATAX.points?.basic||123)+CORE.passivePointBonus(DATAX,cur.allocated,cur.variantChoices));
  let frontier=[...allocated];
  for(let depth=1;depth<=budget;depth++){
   const next=[];
@@ -98,21 +108,25 @@ $("#labRun").onclick=async()=>{
  const status=$("#labStatus"),slot=$("#labSlot").value,text=$("#labItem").value.trim();
  const active=()=>seq===labSeq&&lab.open;
  function check(){if(!active()||JSON.stringify(B())!==stamp)throw Error("Билд изменился. Повторите сравнение.")}
- async function calc(copy){
+ async function calc(copy,paths){
   check();const input=pobInput(copy,skill,level);
   if(input.missing.length)throw Error("Неполные данные предметов · "+input.missing.join(", "));
   const xml=input.xml.replace("</PathOfBuilding2>",'<Config activeConfigSet="1"><ConfigSet id="1"><Input name="enemyIsBoss" string="'+target+'"/></ConfigSet></Config></PathOfBuilding2>');
-  const r=await invoke("calculate_pob",{xml});check();
+  const payload=paths?"PATHS "+paths.map(p=>p.join()).join(";")+"\n"+xml:xml;
+  const raw=await invoke("calculate_pob",{xml:payload});check();
+  if(paths&&(!Array.isArray(raw)||raw.length!==paths.length))throw Error("Для поиска нужна папка engine из версии 0.7.0.");
+  for(const r of paths?raw:[raw]){
   if(r.target!==target||r.items!==input.items||r.unparsed!==0)throw Error("Проверьте папку engine, предметы и моды. PoB не подтвердил все данные.");
-  if(!Number.isFinite(r.CombinedDPS)||r.skill==="Punch"||!r.skill)throw Error("Не удалось подтвердить DPS умения.");
-  return r;
+  if((!Number.isFinite(r.CombinedDPS)||r.skill==="Punch"||!r.skill)&&!paths)throw Error("Не удалось подтвердить DPS умения.");
+  }
+  return raw;
  }
  try{
   $("#labRun").disabled=true;$("#labStop").hidden=false;
   if(!TAURI||!b.gems?.trim()||!$("#labLevel").checkValidity()||!level)throw Error("Нужны десктопная версия, умение и уровень камней 1–40.");
   await loadItemData();check();
   if(!b.level||b.level<1||b.level>100)throw Error("Укажите уровень персонажа от 1 до 100 в обзоре.");
-  let item,paths,caption,price="Цена не запрашивалась",path,after;
+  routeReport=null;let ranking,item,paths,caption,price="Цена не запрашивалась",path,after;
   if(tree){
    if(!TREE||GEM_VAR>=0)throw Error("Откройте текущее дерево и выберите класс.");
    paths=passivePaths(b,+$("#labBudget").value);
@@ -123,19 +137,13 @@ $("#labRun").onclick=async()=>{
    caption=SLOT_RU[slot]+" · "+item.name;
   }
   status.textContent="Рассчитываю исходный билд…";
-  const before=await calc(b);
+  const baseKey=tree?JSON.stringify([stamp,skill,level,target,pobInput(b,skill,level).xml]):null;
+  const before=tree&&baseCache?.key===baseKey?baseCache.value:await calc(b);
+  if(tree)baseCache={key:baseKey,value:before};
   if(tree){
-   const count=Math.min(paths.length,10);
-   for(let i=0;i<count;i++){
-    status.textContent="Путь "+(i+1)+" / "+count+" · доступно "+paths.length;
-    const candidate=structuredClone(b);candidate.tree.nodes.push(...paths[i]);
-    const r=await calc(candidate);
-    if(r.skill!==before.skill)throw Error("Изменилось активное умение.");
-    if(!after||r.CombinedDPS>after.CombinedDPS){after=r;path=paths[i]}
-   }
-   price="Проверено "+count+" из "+paths.length+" путей"+(count<paths.length?" · неполный поиск":"");
-   if(after.CombinedDPS<=before.CombinedDPS)throw Error(price+". Рост DPS не найден. Защитные эффекты не ранжировались.");
-   caption=path.map(id=>TREE.nodes[id].n||id).join(" → ");
+   const key=baseKey;
+   ranking=await optimizeRoutes(paths,calc,b,check,status,before,key);
+   price=ranking.coverage;
   }else{
    const candidate=structuredClone(b);
    candidate.items[slot]={text,name:item.name,rarity:item.rarity,ilvl:item.ilvl};
@@ -151,14 +159,32 @@ $("#labRun").onclick=async()=>{
    if(url.startsWith("data:image/"))icon=await timeout(loadImg(url),1000);
   }catch{}
   check();
-  const report=drawLab(before,after,caption,settings,price,icon);
-  $("#labActions").hidden=false;$("#labApply").hidden=!tree;
-  $("#labExplain").textContent=tree?caption+" · "+path.length+" очк.":"Сравнение без изменения билда. Проверьте условия и требования предмета в игре.";
-  status.textContent="Расчёт завершён";
+  let report;
+  function show(index){
+   let summary="";
+   if(ranking){
+    const row=ranking.rows[index],metric=ranking.metric;
+    $("#routePick").title=row.path.map(id=>"№ "+id+" · "+routeNode(id)+"\n"+TREE.nodes[id].st).join("\n");
+    after=row.r;path=row.path;caption=path.map(routeNode).join(" → ");
+    summary=routeMetrics[metric]+" "+labFmt(before[metric])+" → "+labFmt(after[metric])+" · +"+labFmt(row.gain/path.length)+" за очко";
+    price=summary+" · "+ranking.coverage;
+    routeReport={stamp,data:{skill:before.skill,settings,metric,guards:ranking.guards,perPoint:ranking.perPoint,checked:ranking.count,available:ranking.total,excluded:ranking.excluded,before:routeStats(before),scope:ranking.coverage,improvements:ranking.rows.length,selected:routeSummary(row),alternatives:ranking.rows.filter(x=>x!==row).slice(0,3).map(routeSummary)}};
+   }
+   report=drawLab(before,after,caption,settings,price,icon);
+   $("#labActions").hidden=false;$("#labApply").hidden=!tree;
+   $("#labExplain").textContent=tree?caption+" · "+path.length+" очк. · "+summary:"Сравнение без изменения билда. Проверьте условия и требования предмета в игре.";
+   status.textContent=ranking?ranking.details:"Расчёт завершён";
+  }
+  if(ranking){
+   const pick=$("#routePick");$("#routeChoice").hidden=false;
+   pick.replaceChildren(...ranking.rows.map((row,i)=>new Option((i+1)+". "+routeNode(row.path.at(-1))+" № "+row.path.at(-1)+" · "+row.path.length+" очк. · +"+labFmt(row.gain)+" "+routeMetrics[ranking.metric]+(ranking.perPoint?" · "+labFmt(row.score)+" за очко":""),i)));
+   pick.onchange=()=>show(+pick.value);
+  }
+  show(0);
   $("#labAsk").onclick=()=>{
    if(JSON.stringify(B())!==stamp)return resetLab();
    lab.close();$("#agent").classList.add("on");
-   $("#q").value="Объясни результат PoB, потери защиты и ограничения. Не меняй билд. Данные расчёта\n"+report;$("#q").focus();
+   $("#q").value=(tree?"Вызови optimizer_results и сравни выбранный путь с альтернативами. ":"")+"Объясни результат PoB, потери защиты и ограничения. Не меняй билд. Данные расчёта\n"+report;$("#q").focus();
   };
   $("#labApply").onclick=()=>{
    if(!tree||JSON.stringify(B())!==stamp||GEM_VAR>=0)return resetLab();

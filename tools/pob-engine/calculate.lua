@@ -6,7 +6,8 @@ local out=print
 print=function() end
 dofile("HeadlessWrapper.lua")
 assert(build and loadBuildFromXML,"PoB startup failed")
-loadBuildFromXML(input,"PoE2 Helper")
+local function calculate(xml)
+loadBuildFromXML(xml,"PoE2 Helper")
 runCallback("OnFrame")
 assert(not __mainObject__.promptMsg,__mainObject__.promptMsg or "Invalid build")
 local o=assert(build.calcsTab.mainOutput)
@@ -26,4 +27,22 @@ for _,slot in pairs(build.itemsTab.slots) do
  end
 end
 assert(result.Life,"No output")
-out(require("dkjson").encode(result))
+return result
+end
+local json=require("dkjson")
+local header,xml=input:match("^PATHS ([%d,;]+)\r?\n(.*)$")
+if not header then out(json.encode(calculate(input))) return end
+local batch={}
+for path in header:gmatch("[^;]+") do
+ assert(#batch<16 and #path<=100,"Invalid path batch")
+ local candidate,count=xml:gsub('(<Spec [^>]- nodes=")([%d,]*)"',function(prefix,nodes)
+  return prefix..nodes..(nodes=="" and "" or ",")..path..'"'
+ end,1)
+ assert(count==1,"Missing skill spec")
+ local r=calculate(candidate)
+ for id in path:gmatch("%d+") do
+  if not build.spec.allocNodes[tonumber(id)] then r.invalid=true end
+ end
+ batch[#batch+1]=r
+end
+out(json.encode(batch))

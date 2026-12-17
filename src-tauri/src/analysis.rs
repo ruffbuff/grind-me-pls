@@ -1,7 +1,7 @@
 use crate::http;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -51,6 +51,12 @@ fn run_pob(xml: String) -> Result<Value, String> {
     std::thread::spawn(move || {
         let _ = stdin.write_all(xml.as_bytes());
     });
+    // Batch results exceed the Windows pipe buffer. Drain while the child runs.
+    let mut pipe = child.stdout.take().unwrap();
+    let reader = std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        pipe.read_to_end(&mut bytes).map(|_| bytes)
+    });
     let start = Instant::now();
     while child.try_wait().map_err(|e| e.to_string())?.is_none() {
         if start.elapsed() > Duration::from_secs(45) {
@@ -70,7 +76,11 @@ fn run_pob(xml: String) -> Result<Value, String> {
                 .collect::<String>()
         ));
     }
-    serde_json::from_slice(&out.stdout).map_err(|_| "Движок не вернул характеристики".into())
+    let bytes = reader
+        .join()
+        .map_err(|_| "Ошибка чтения PoB")?
+        .map_err(|e| e.to_string())?;
+    serde_json::from_slice(&bytes).map_err(|_| "Движок не вернул характеристики".into())
 }
 
 static NEXT: Mutex<Option<Instant>> = Mutex::new(None);

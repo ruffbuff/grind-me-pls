@@ -10,6 +10,7 @@ function system(){return `Ты помощник по Path of Exile 2 внутр�
 Отвечай на языке пользователя простым текстом без Markdown. Названия предметов и умений оставляй на английском.${AKNOW?"\n\nБаза знаний приложения (сводки, не исчерпывающие; для важного проверь через инструменты или web_search):\n"+AKNOW:""}`}
 function vis2(id,asc){const n=TREE.nodes[id];return !!n&&(!n.a||n.a===asc)}
 const TOOLS=[
+ {name:"optimizer_results",description:"Проверенный расчёт PoB для текущего билда. При обсуждении результатов оптимизатора сначала вызови этот инструмент. Сравни цель, затраты очков и защиту. excluded входит в checked, flat означает нет роста цели. Если checked равно available, проверены все найденные кратчайшие пути, иначе поиск неполный. alternatives — только примеры. Не называй лучший из них глобальным оптимумом. Если результата нет, не придумывай цифры.",params:{},required:[],run:()=>currentRoutes()},
  {name:"character_bonuses",description:"Распознанные безусловные прибавки от вещей и пассивов активного комплекта. Это не итоговые характеристики персонажа. fire, cold, lightning, chaos — проценты сопротивлений.",params:{},required:[],run:()=>characterBonuses(B())},
  {name:"search_items",description:"Поиск предмета в локальной базе RePoE (название на английском). До 10 совпадений.",params:{query:{type:"string"}},required:["query"],
   run:({query})=>DB.filter(d=>d.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,10).map(d=>({name:d.name,unique:d.unique,class:d.cls}))},
