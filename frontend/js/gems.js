@@ -1,0 +1,61 @@
+// ---------- Камни ----------
+const GEM_COLOR={r:"красный",g:"зелёный",b:"синий",w:"белый"},GEM_TYPE={active:"умение",support:"поддержка",meta:"мета"};
+function gemMeta(gm){return [GEM_TYPE[gm.t]||gm.t,GEM_COLOR[gm.c]||gm.c].filter(Boolean).join(" · ")}
+let GEM_VAR=-1; // -1 — текущий билд; иначе индекс стадии из b.variants
+function stageSwitch(box,onPick){if(!box)return;box.textContent="";const vars=B().variants||[];if(!vars.length){box.hidden=true;return}
+ box.hidden=false;box.append(el("span","Стадия:","wsLbl"));
+ [["Текущий билд",-1]].concat(vars.map((v,i)=>[v.name,i])).forEach(([t,i])=>{const x=el("button",t,"wsBtn"+(GEM_VAR===i?" on":""));x.onclick=()=>{GEM_VAR=i;onPick()};box.append(x)})}
+// Подсказки слотов текущей стадии: для стадии — из её файла, иначе — из билда
+function curHints(){const v=(B().variants||[])[GEM_VAR];return GEM_VAR>=0&&v?(v.slotHints||{}):(B().slotHints||{})}
+function gemSrc(){const v=B().variants||[];return GEM_VAR>=0&&v[GEM_VAR]?v[GEM_VAR].gems:B().gems}
+function gemLines(){return (gemSrc()||"").split("\n").map(l=>l.trim()).filter(Boolean)}
+// Сетапы камней: основной камень крупно, поддержки плитками с иконками; пометка, если камня нет в базе
+function renderGems(){const g=$("#gview");g.textContent="";
+ const vars=B().variants||[];if(GEM_VAR>=vars.length)GEM_VAR=-1;
+ const bar=el("div","","stageBar");g.append(bar);stageSwitch(bar,renderGems);
+ const lines=gemLines();const ro=GEM_VAR>=0;
+ if(!lines.length){g.append(el("small","Пока нет сетапов. Найдите камень выше и добавьте его: «+ сетап» или «+ в строку»."));return}
+ const top=el("div","","gtop");top.append(el("b",`Сетапов: ${lines.length}`));
+ if(B().source)top.append(el("span","Источник: "+(SRC_RU[B().source]||""),"tag"));
+ g.append(top);
+ lines.forEach((line,idx)=>{const parts=line.split("+").map(s=>s.trim()).filter(Boolean);
+  const main=parts[0]||"";const gm=GEMMAP.get(main.toLowerCase());
+  const card=el("div","","gcard");
+  const head=el("div","","ghead");
+  head.append(el("span",`Сетап ${idx+1}`,"gnum"));
+  if(!ro){const x=el("button","Удалить","gx");x.title="Удалить сетап";
+  x.onclick=()=>{B().gems=lines.filter((_,i)=>i!==idx).join("\n");save();$("#gems").value=B().gems;renderGems();renderOverview()};
+  head.append(x)}
+  card.append(head);
+  const m=el("div","","gmain");
+  m.append(gm?pic(gm.icon):el("span","","gicon"));
+  const mt=el("div","","gmeta");mt.append(el("b",main),el("small",gm?gemMeta(gm):"нет в базе данных"));
+  if(!gm)mt.classList.add("gmiss");
+  m.append(mt);card.append(m);gemHover(m,main);
+  if(parts.length>1){card.append(el("div","Поддержки","glabel"));
+   const tiles=el("div","","gtiles");
+   parts.slice(1).forEach(n=>{const sg=GEMMAP.get(n.toLowerCase());const t=el("div","","gtile"+(sg?"":" gmiss"));
+    t.append(sg?pic(sg.icon):el("span","","gicon"));t.append(el("span",n,"gtname"));
+    gemHover(t,n);tiles.append(t)});
+   card.append(tiles)}
+  g.append(card)})}
+$("#gsearch").oninput=e=>{const q=e.target.value.trim().toLowerCase(),f=$("#gfound");f.textContent="";if(q.length<2)return;
+ GEMS.filter(g=>g.name.toLowerCase().includes(q)).slice(0,30).forEach(g=>{const row=el("div","","gres");
+  gemHover(row,g.name);row.append(pic(g.icon));const t=el("div","","gtitle");t.append(el("b",g.name),el("small",gemMeta(g)));row.append(t);
+  const a=el("button","+ сетап");a.onclick=()=>addGem(g.name,false);const b=el("button","+ в строку");b.onclick=()=>addGem(g.name,true);row.append(a,b);f.append(row)})};
+function addGem(name,toLast){const t=$("#gems");let lines=t.value.split("\n");
+ if(toLast&&lines.some(l=>l.trim())){let i=lines.length-1;while(i>0&&!lines[i].trim())i--;lines[i]=lines[i].trim()+" + "+name}
+ else lines=[...lines.filter(l=>l.trim()),name];
+ t.value=lines.join("\n");B().gems=t.value;save();renderGems();renderOverview()}
+$("#gems").oninput=e=>{B().gems=e.target.value;save();renderGems();renderOverview()};
+
+// ---------- Этапы прокачки ----------
+function renderStages(){const box=$("#stages");box.textContent="";
+ if(!B().stages.length){box.append(el("small","Этапов пока нет. Импорт из Build Planner их не содержит: добавьте свои, например «уровень 12 — первые пассивки класса»."))}
+ B().stages.forEach((st,i)=>{const r=el("div","","stage");
+  const lv=el("input");lv.type="number";lv.placeholder="ур.";lv.value=st.lvl||"";lv.title="Уровень персонажа";
+  const tx=el("input");tx.placeholder="Что сделать на этом этапе";tx.value=st.text||"";
+  lv.oninput=()=>{st.lvl=lv.value;save()};tx.oninput=()=>{st.text=tx.value;save()};
+  const x=el("button","×");x.title="Удалить этап";x.onclick=()=>{B().stages.splice(i,1);save();renderStages()};
+  r.append(lv,tx,x);box.append(r)})}
+$("#addStage").onclick=()=>{B().stages.push({lvl:"",text:""});save();renderStages()};
