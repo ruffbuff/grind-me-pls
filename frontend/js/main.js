@@ -3,7 +3,7 @@
  if(TAURI&&window.__TAURI__.app?.getVersion)window.__TAURI__.app.getVersion().then(v=>$("#appVersion").textContent="PoE2 Helper "+v).catch(console.warn);
  treeCanvas=$("#treeCanvas");setupTreeInput();loadTooltips();loadItemData();loadAgentKnowledge();
  fetch("hub-nodes.json").then(r=>r.json()).then(j=>{HUB=j.nodes;queueDraw()}).catch(()=>{});
- await loadState();await loadSettings();loadChat();
+ await loadState();await loadSettings();initTrade();loadChat();
  await loadCached();
  try{await loadTreeBundle()}catch(e){flash("Дерево не загружено: "+e.message)}
  renderAll();renderData();

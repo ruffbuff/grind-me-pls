@@ -10,6 +10,7 @@ function system(){return `Ты помощник по Path of Exile 2 внутр�
 Отвечай на языке пользователя простым текстом без Markdown. Названия предметов и умений оставляй на английском.${AKNOW?"\n\nБаза знаний приложения (сводки, не исчерпывающие; для важного проверь через инструменты или web_search):\n"+AKNOW:""}`}
 function vis2(id,asc){const n=TREE.nodes[id];return !!n&&(!n.a||n.a===asc)}
 const TOOLS=[
+ {name:"character_bonuses",description:"Распознанные безусловные прибавки от вещей и пассивов активного комплекта. Это не итоговые характеристики персонажа. fire, cold, lightning, chaos — проценты сопротивлений.",params:{},required:[],run:()=>characterBonuses(B())},
  {name:"search_items",description:"Поиск предмета в локальной базе RePoE (название на английском). До 10 совпадений.",params:{query:{type:"string"}},required:["query"],
   run:({query})=>DB.filter(d=>d.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,10).map(d=>({name:d.name,unique:d.unique,class:d.cls}))},
  {name:"search_gems",description:"Поиск камня по английскому названию. Для точного совпадения доступны описание из игры, тип, теги и требования.",params:{query:{type:"string"}},required:["query"],
@@ -22,7 +23,8 @@ const TOOLS=[
   }},
  {name:"find_tree_node",description:"Поиск узла дерева пассивок по названию (видимые узлы текущего билда). Возвращает тип, эффекты и выбран ли узел.",params:{query:{type:"string"}},required:["query"],
   run:({query})=>{if(!TREE)return{error:"дерево не загружено"};const b=B(),q=String(query).toLowerCase();
-   return Object.entries(TREE.nodes).filter(([id,n])=>(!n.a||n.a===b.tree.asc)&&n.n.toLowerCase().includes(q)).slice(0,10)
+   const accessible=CORE.withVariantPicks(DATAX,b.tree.nodes.map(Number),b.tree.variants);
+   return Object.entries(TREE.nodes).filter(([id,n])=>CORE.isUnlocked(DATAX.nodes[id],accessible)&&(!n.a||n.a===b.tree.asc)&&n.n.toLowerCase().includes(q)).slice(0,10)
     .map(([id,n])=>({id,name:n.n,kind:n.k,stats:n.st,allocated:b.tree.nodes.includes(id)}))}},
  {name:"get_prices",description:"Цены валют за текущую лигу (официальная биржа GGG за последний час или poe.ninja, по настройке), price и volume в валюте биржи primary, price_in_display_currency в выбранной в интерфейсе display_currency. query необязателен.",params:{query:{type:"string"}},required:[],
   run:async({query})=>{const d=await loadPrices(false),base=selectedPriceBase(d);return{league:d.league,hour_utc:d.hour?new Date(d.hour).toISOString():undefined,display_currency:base?.name||d.primary,source:d.src==="ggg"?"GGG currency exchange, last hour":"poe.ninja",primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,price_in_display_currency:l.price/(base?.price||1),volume:Math.round(l.volume)}))}}},
@@ -35,7 +37,7 @@ const TOOLS=[
  {name:"parse_item",description:"Разбор текста предмета, скопированного в игре (Ctrl+C): редкость, основа, уровень, моды.",params:{text:{type:"string"}},required:["text"],run:({text})=>parseItem(text)},
   {name:"build_summary",description:"Сводка открытого билда: название, класс, ассенданси, очки, узлы, камни, снаряжение, заметки. Вызывай, когда нужен полный обзор билда.",params:{},required:[],
   run:()=>{const b=B();const st=TREE?TREE.starts[b.tree.cls]:null;const counts=TREE?countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws):null;
-   return{name:b.name,viewed_stage:agentStage(b),guide:guideContext(b),level:b.level||null,class:TREE?.classes.find(c=>c.id===b.tree.cls)?.name||"",ascendancy:b.tree.asc||"нет",
+   return{name:b.name,recognized_bonuses:characterBonuses(b),viewed_stage:agentStage(b),guide:guideContext(b),level:b.level||null,class:TREE?.classes.find(c=>c.id===b.tree.cls)?.name||"",ascendancy:b.tree.asc||"нет",
     points_total:b.tree.total??null,points_total_note:b.tree.total==null?"не задано (в файле Build Planner нет общего числа очков)":undefined,points_spent:counts?counts.base:null,asc_points_spent:counts?counts.asc:null,
     gems:(b.gems||"").split("\n").filter(l=>l.trim()),
     equipment:Object.entries(b.items).map(([s,it])=>({slot:s,item:it.name})),
@@ -142,7 +144,7 @@ function buildContext(b){const c=TREE&&TREE.classes.find(x=>x.id===b.tree.cls);c
  const items=Object.fromEntries(Object.entries(b.items||{}).map(([s,it])=>{const p=it.text?parseItem(it.text):null;
   return[s,p?{name:it.name,base:p.base!==it.name?p.base:undefined,rarity:p.rarity||undefined,mods:p.mods.slice(0,12)}:{name:it.name,base:it.plannerBase,stats:it.plannerStats}]}));
  const notables=(b.tree.nodes||[]).map(id=>TREE&&TREE.nodes[id]).filter(n=>n&&/notable|keystone/i.test(n.k)).map(n=>n.n);
- return{name:b.name,viewed_stage:agentStage(b),guide:guideContext(b),class:c?.name||"",ascendancy:a?.name||"",level:b.level||null,passives:t?{spent:t.base,ascendancy:t.asc,weapon_set_1:t.set1,weapon_set_2:t.set2}:null,
+ return{name:b.name,recognized_bonuses:characterBonuses(b),viewed_stage:agentStage(b),guide:guideContext(b),class:c?.name||"",ascendancy:a?.name||"",level:b.level||null,passives:t?{spent:t.base,ascendancy:t.asc,weapon_set_1:t.set1,weapon_set_2:t.set2}:null,
   keystones_and_notables:notables,gems:(b.gems||"").split("\n").filter(l=>l.trim()),items,
   slot_hints:Object.keys(b.slotHints||{}).length?b.slotHints:undefined,notes:(b.notes||"").slice(0,1500)||undefined,
   stages:(b.variants||[]).map(v=>v.name)}}

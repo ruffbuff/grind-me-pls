@@ -76,7 +76,7 @@ let slot="";
 // Подробности слота при наведении: как в игре — название, тип, строки эффектов
 function showSlotTip(s,x,y){const it=GEM_VAR>=0?null:B().items[s],hint=curHints()[s];
  if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
- const gt=itemTip(it)||(!it?hintTip(s):baseTip(it));if(gt){TIP.textContent="";TIP.className="tip poe gtip";renderTT(TIP,gt);TIP.append(el("div",it?"Клик — заменить предмет":"Подсказка из файла билда. Клик — выбрать предмет","ts"));TIP.hidden=false;positionTip(x,y);return}
+ const gt=it?.plannerStats?null:itemTip(it)||(!it?hintTip(s):baseTip(it));if(gt){TIP.textContent="";TIP.className="tip poe gtip";renderTT(TIP,gt);TIP.append(el("div",it?"Клик — заменить предмет":"Подсказка из файла билда. Клик — выбрать предмет","ts"));TIP.hidden=false;positionTip(x,y);return}
  TIP.textContent="";TIP.className="tip poe slottip";
  const db=it?dbItem(it):null;
  const name=it?it.name:(hint&&hint.name?hint.name:"Пусто");
@@ -85,7 +85,7 @@ function showSlotTip(s,x,y){const it=GEM_VAR>=0?null:B().items[s],hint=curHints(
  TIP.append(el("div",[SLOT_RU[s],uv&&uv.category?uv.category:(db?db.cls:""),(db&&db.unique)||(uv&&uv.rarity==="unique")?"уникальный":""].filter(Boolean).join(" · "),"tk"));
  if(uv&&uv.flavourText&&uv.flavourText.length)uv.flavourText.forEach(f=>TIP.append(el("div",f,"tflav")));
  if(db&&db.unique&&!uv)TIP.append(el("div","Моды этого уникала пока не распознаны по данным: показано только название и класс.","ts"));
- const lines=it&&it.text?parseItem(it.text).mods:(hint&&hint.text?hint.text.split("\n").map(x=>x.trim()).filter(Boolean):[]);
+ const lines=it?.plannerStats?plannerLines(it).map(l=>l.label+" · "+l.value):it&&it.text?parseItem(it.text).mods:(hint&&hint.text?hint.text.split("\n").map(x=>x.trim()).filter(Boolean):[]);
  if(lines.length){const body=el("div","","tbody");lines.forEach(l=>body.append(el("div",l)));TIP.append(body)}
  TIP.append(el("div",it?"Клик — заменить предмет":(hint?"Подсказка из файла билда. Клик — выбрать предмет":"Клик — выбрать предмет"),"ts"));
  TIP.hidden=false;positionTip(x,y)}

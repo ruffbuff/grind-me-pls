@@ -7,7 +7,7 @@ vm.runInNewContext(read('frontend/js/planners.js').replace('initPlannerLinks();'
 for(const [i,[name,url]] of env.links.entries()){
  const l=env.plannerLink(url);assert.equal(l.url,url);
  if(i<5){assert.equal(l.type,'guide');continue}
- const html=process.argv[2]?read(process.argv[2]+i):await (await fetch(url,{headers:{'user-agent':'PoE2Helper/0.2.0 (personal desktop app)'}})).text();
+ const html=process.argv[2]?read(process.argv[2]+i):await (await fetch(url,{headers:{'user-agent':'PoE2Helper/'+JSON.parse(read('package.json')).version+' (personal desktop app)'}})).text();
  const d=env.decodePlanner(html);
  assert.equal(d.profiles.length,[4,3,1][i-5]);
  for(const [j,p] of d.profiles.entries())for(const k of p.skills.steps.keys()){

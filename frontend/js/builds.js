@@ -60,7 +60,7 @@ function renderOverview(){const b=B();
  $("#name").value=b.name||"";$("#link").value=b.link||"";$("#lvl").value=b.level||"";$("#group").value=b.group;
  const lines=(b.gems||"").split("\n").filter(l=>l.trim()).length,items=curSlots(b).filter(s=>b.items[s]||(b.slotHints||{})[s]).length;
  const t=countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws);
- renderSumChips(b,items,lines,t);renderCover(b);
+ renderSumChips(b,items,lines,t);renderBonuses(b);renderCover(b);
  $("#delBuild").textContent=sureId===b.id?"Точно удалить?":"Удалить билд"}
 $("#name").oninput=e=>{B().name=e.target.value;save();renderSide()};
 $("#lvl").oninput=e=>{B().level=+e.target.value||undefined;save();renderCover(B())};

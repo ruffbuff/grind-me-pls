@@ -43,9 +43,17 @@ function showPassivePanel(){
   sel.value=String(attr?a.attributeChoices[id]||"":CORE.effectivePick(DATAX,id,a.variantChoices));
   sel.onchange=()=>{
    if(stageLocked())return;
-   pushHist();const picks=B().tree[attr?"attr":"variants"]??={};
-   if(sel.value)picks[id]=attr?sel.value:Number(sel.value);else delete picks[id];
-   save();renderTree();showPassivePanel();
+   const next=attr?null:CORE.chooseVariant(DATAX,a,id,Number(sel.value),Number(startId()));
+   pushHist();
+   if(attr){
+    const attrs=B().tree.attr??={};if(sel.value)attrs[id]=sel.value;else delete attrs[id];
+   }else{
+    allocSet=new Set(next.allocated.map(String));WS=next.weaponSets||{};
+    B().tree.variants=next.variantChoices||{};
+    const lost=a.allocated.length-next.allocated.length;
+    if(lost)flash("Снято зависимых узлов: "+lost+". Можно отменить.");
+   }
+   commitTree();renderTree();showPassivePanel();
   };
   row.append(jump(id,node.name+" #"+id),sel);box.append(row);
  }

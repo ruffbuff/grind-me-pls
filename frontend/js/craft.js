@@ -63,17 +63,6 @@ function renderTarget(all){const box=$("#cTarget"),out=$("#cOdds");box.textConte
 $("#cFind").oninput=renderCraftBasesList;$("#cFilter").oninput=renderCraftMods;$("#cN").oninput=()=>renderTarget();
 
 // ---------- Разбор предмета из игры (Ctrl+C) ----------
-function parseItem(text){const blocks=String(text||"").split(/\n\s*-{4,}\s*\n/).map(b=>b.trim()).filter(Boolean);
- const head=(blocks[0]||"").split("\n").map(s=>s.trim()).filter(Boolean);
- let rarity="",cls="";const nameLines=[];
- for(const l of head){if(/^Item Class:/i.test(l))cls=l.replace(/^Item Class:\s*/i,"");else if(/^Rarity:/i.test(l))rarity=l.replace(/^Rarity:\s*/i,"");else nameLines.push(l)}
- const name=nameLines[0]||"Предмет";const base=nameLines[1]||name;
- let ilvl=0;const mods=[];
- for(const b of blocks.slice(1)){for(const l of b.split("\n").map(s=>s.trim()).filter(Boolean)){
-  const m=l.match(/^Item Level:\s*(\d+)/i);if(m){ilvl=+m[1];continue}
-  if(/^(Requires|Sockets|Quality|Stack Size|Level|Limited|Corrupted|Mirrored|Unidentified)/i.test(l))continue;
-  mods.push(l)}}
- return{rarity,cls,name,base,ilvl,mods}}
 function renderItemOut(){const box=$("#itemOut");if(!box)return;box.textContent="";const t=$("#itemPaste").value.trim();if(!t)return;
  const it=parseItem(t);
  box.append(el("b",it.name),el("div",`${it.base}${it.rarity?" · "+it.rarity:""}`),el("small",`${it.cls||"Класс не указан"}${it.ilvl?" · уровень предмета "+it.ilvl:""}`));

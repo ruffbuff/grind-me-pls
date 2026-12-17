@@ -70,7 +70,7 @@
  </details>
  <div class="card">
      <h3>Что в билде</h3>
-     <div id="sumOut" class="sumList"></div>
+     <div id="sumOut" class="sumList"></div><div id="bonusSummary"></div>
      <div class="row">
       <button id="dup">Дублировать</button>
       <button id="exp">Экспорт JSON</button><button id="bpExport">Экспорт в Build Planner</button>
@@ -93,6 +93,7 @@
      <h2>Разбор предмета из игры</h2>
      <small>Скопируйте предмет в игре (Ctrl+C) и вставьте сюда: увидите уровень предмета, основу и моды.</small>
      <textarea id="itemPaste" rows="6" aria-label="Текст предмета из игры" placeholder="Текст предмета из игры"></textarea>
+     <div class="row"><button id="tradeOpen">Поиск на рынке</button><button id="tradeFloat">Поверх игры</button></div><small id="tradeHint"></small>
      <div id="itemOut" style="display:grid;gap:2px"></div>
     </div>
 </div>
@@ -231,6 +232,9 @@
     </div>
     <datalist id="leagueList"></datalist>
     <small id="leagueStatus"></small>
+    <label class="row"><input type="checkbox" id="tradeKey"> Alt + Shift + D · окно поиска поверх игры</label>
+    <small id="tradeKeyInfo">Скопируйте вещь в игре через Ctrl+C. Буфер читается только при нажатии горячей клавиши.</small>
+    <small>Независимый проект. Не связан с Grinding Gear Games и не одобрен компанией.</small>
    </div>
    <div class="card">
     <h2>Интерфейс</h2>
@@ -303,6 +307,7 @@
 <script src="js/tree.js"></script>
 <script src="js/tree-panel.js"></script>
 <script src="js/notes.js"></script>
+<script src="js/item-analysis.js"></script>
 <script src="js/craft.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/castles.js"></script>

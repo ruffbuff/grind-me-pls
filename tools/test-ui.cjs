@@ -43,7 +43,38 @@ const result=await p.evaluate(async()=>{
  check((await runTool("calc_dps",{hit:100,aps:2,crit_chance_pct:20,crit_bonus_pct:50})).dps===220,"DPS");
  check((await runTool("suggest_tree_nodes",{focus:"cold"})).candidates,"node suggestions");
  setTab("tree");
- return [TREE.classes.length,Object.keys(TREE.nodes).length,B().gems,B().variants.length,document.documentElement.scrollWidth,innerWidth];
+ const sample=['Item Class: Boots','Rarity: Rare','Storm Steps','Iron Greaves','--------','Item Level: 78','--------','+85 to maximum Life','+23% to Cold Resistance','+10% to all Elemental Resistances','+20 to Strength while stationary'].join('\r\n');
+ const it=parseItem(sample);check(it.base==="Iron Greaves"&&it.ilvl===78,"item parse");
+ const ru=parseItem("Класс предмета: Сапоги\nРедкость: Редкий\nИмя\nСапоги\n--------\nУровень предмета: 70");
+ check(ru.base==="Сапоги"&&ru.ilvl===70,"RU item");
+ const query=JSON.parse(new URL(tradeSearch(it,"Conquerors of Wraeclast").url).searchParams.get("q")).query;
+ check(query.type==="Iron Greaves"&&query.filters.type_filters.filters.rarity.option==="rare","trade base");
+ const unique=tradeSearch({...it,rarity:"Unique"},"Standard");
+ check(JSON.parse(new URL(unique.url).searchParams.get("q")).query.name===it.name,"trade unique");
+ const fixture=blank("Stat test");fixture.items={Boots:{text:sample},"Weapon 1":{plannerStats:{explicit:{base_maximum_life:10}}},"Weapon 2":{plannerStats:{explicit:{base_maximum_life:20}}}};
+ const totals=characterBonuses(fixture).total;check(totals.life===95&&totals.cold===33&&totals.fire===10&&!totals.str,"gear totals");
+ fixture.wset=2;check(characterBonuses(fixture).total.life===105,"weapon switch");
+ const original=B().tree;
+ let changed=0;
+ for(const node of Object.values(DATAX.nodes).filter(x=>x.isMultipleChoiceVariant&&x.options?.length>1&&TREE.nodes[x.skill])){
+  const id=String(node.skill),asc=TREE.nodes[id].a,c=TREE.classes.find(c=>c.ascs.some(a=>a.id===asc));if(!c)continue;
+  B().tree={cls:c.id,asc,nodes:[]};renderTree();toggleNode(id);if(!allocSet.has(id))continue;
+  if(node.name==="Lessons in War"){
+   toggleNode("52449");check(allocSet.has("52449"),"unlock Forged in Pain");
+   check((await runTool("find_tree_node",{query:"Forged in Pain"}))[0]?.allocated,"agent unlocked node");
+  }
+  const before=JSON.stringify([...allocSet]);$('#openPassives').click();
+  const choice=[...document.querySelectorAll('#passiveResults select')].find(x=>x.getAttribute('aria-label').endsWith(' '+id));
+  check(choice,'variant control');choice.selectedIndex=1;choice.onchange();check(B().tree.variants[id]===node.options[1].id,'variant pick');
+  if(node.name==="Lessons in War"){
+   check(!allocSet.has("52449"),"drop locked passive");
+   check((await runTool("find_tree_node",{query:"Forged in Pain"})).length===0,"agent locked node");
+  }
+  $('#closePassives').click();undoTree();check(JSON.stringify([...allocSet])===before,'variant undo');changed++;
+  $("#tAsc").value="";$("#tAsc").onchange({target:$("#tAsc")});check(!allocSet.has(id),"clear previous ascendancy");
+ }
+ check(changed>0,"ascendancy path");B().tree=original;renderTree();
+ return [changed,TREE.classes.length,Object.keys(TREE.nodes).length,B().gems,B().variants.length,document.documentElement.scrollWidth,innerWidth];
 });
 console.log(result);await p.waitForTimeout(600);if(process.env.POE_TEST_SCREENSHOT)await p.screenshot({path:process.env.POE_TEST_SCREENSHOT});assert.equal(errors.length,0);
 if(!desktop)await br.close();srv.close();process.exit()

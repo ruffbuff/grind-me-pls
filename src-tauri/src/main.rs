@@ -377,10 +377,15 @@ async fn img_prefetch(app: tauri::AppHandle, urls: Vec<String>) -> Result<usize,
     Ok(ok)
 }
 
+mod trade;
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default().manage(trade::TradeState::default());
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+    builder
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            trade::trade_payload, trade::show_trade, trade::trade_hotkey,
             fetch_prices,
             fetch_leagues,
             fetch_exchange,

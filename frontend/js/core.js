@@ -74,7 +74,7 @@ function saveNow(){clearTimeout(SAVE_T);SAVE_T=null;if(STORE_LOCKED)return;const
 // Flush a pending save when the window is hidden or closed
 addEventListener("visibilitychange",()=>{if(document.hidden&&SAVE_T)saveNow()});
 addEventListener("beforeunload",()=>{if(SAVE_T)saveNow()});
-function saveSettings(){const v={provider:SET.provider,model:SET.model,models:SET.models,remember:SET.remember,theme:SET.theme,uiZoom:SET.uiZoom,nodeScale:SET.nodeScale,league:SET.league||"",priceSrc:SET.priceSrc||"ggg",poeAccount:SET.poeAccount||"",modelBy:SET.modelBy||{}};
+function saveSettings(){const v={tradeKey:!!SET.tradeKey,provider:SET.provider,model:SET.model,models:SET.models,remember:SET.remember,theme:SET.theme,uiZoom:SET.uiZoom,nodeScale:SET.nodeScale,league:SET.league||"",priceSrc:SET.priceSrc||"ggg",poeAccount:SET.poeAccount||"",modelBy:SET.modelBy||{}};
  if(TAURI)invoke("store_write",{name:"settings",data:JSON.stringify(v)}).catch(()=>{});else localStorage.setItem("poe2h_settings",JSON.stringify(v))}
 async function loadState(){let raw=null,readErr=null;try{raw=TAURI?await invoke("store_read",{name:"builds"}):localStorage.getItem("poe2h")}catch(e){readErr=e}
  let p=null,parseErr=null;try{p=raw?JSON.parse(raw):null}catch(e){parseErr=e}

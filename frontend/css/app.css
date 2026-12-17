@@ -302,3 +302,9 @@ button.bcard{text-align:left;color:inherit;font:inherit}
 #passiveResults select,#plannerOptions select,#guideLinks,#compareGuide{min-width:0;max-width:100%}
 #passiveResults select{flex:1}
 #plannerOptions label{display:grid;gap:4px;margin:6px 0}
+
+#bonusSummary{display:grid;gap:8px;margin:12px 0}
+.bonusGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:8px}
+.bonusTile{display:grid;gap:3px;border:1px solid var(--line);border-radius:6px;padding:10px}
+.bonusTile b{font-size:20px;color:var(--gold)}
+#bonusSummary details{overflow-wrap:anywhere}

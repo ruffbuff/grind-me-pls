@@ -40,6 +40,13 @@ function buildModel(){const scene=CORE.buildScene(DATAX,{allocation:{allocated:[
  const nodes={};
  for(const n of scene.nodes){const d=DATAX.nodes[n.skill]||{};
   nodes[String(n.skill)]={n:d.name||"",st:(d.stats||[]).join("\n"),x:n.x,y:n.y,k:n.kind,a:n.ascendancy||"",icon:n.icon}}
+ // The empty scene excludes locked nodes. Keep their IDs for imported builds and later unlocks.
+ for(const d of Object.values(DATAX.nodes)){
+  if(nodes[d.skill]||!d.conditional)continue;
+  const k=d.ascendancyName?(d.isNotable?"ascendancyNotable":"ascendancyNormal"):
+   d.isKeystone?"keystone":d.isNotable?"notable":d.isAttribute?"attribute":d.isJewelSocket?"jewel":"normal";
+  nodes[d.skill]={n:d.name||"",st:(d.stats||[]).join("\n"),x:d.x,y:d.y,k,a:d.ascendancyName||"",icon:d.icon};
+ }
  // Стартовые узлы классов: движок рисует хаб отдельно, но узел нужен для фокуса и правил выбора
  for(const c of scene.centre.classes){const id=String(c.startNode);if(nodes[id])continue;const d=DATAX.nodes[c.startNode]||{};
   nodes[id]={n:d.name||c.name,st:(d.stats||[]).join("\n"),x:d.x??scene.centre.centre.x,y:d.y??scene.centre.centre.y,k:"classStart",a:"",icon:d.icon||""}}
@@ -268,8 +275,8 @@ function toggleNode(id){if(GEM_VAR>=0){flash("Стадия только для �
  const sNum=Number(start);
  const cur={...treeChoices(),allocated:[...allocSet].map(Number),weaponSets:Object.fromEntries(Object.entries(WS).map(([k,v])=>[Number(k),v]))};
  const graph=CORE.buildTreeGraph(DATAX,sNum,new Set(cur.allocated));
- const paint=Number($("#tPaint").value)||0;
- const out=CORE.allocationOutcome(DATAX,sNum,cur,Number(id),paint,graph);
+ const paint=TREE.nodes[id]?.a?0:Number($("#tPaint").value)||0;
+ const out=TREE.nodes[id]?.a?CORE.ascendancyOutcome(DATAX,treeAsc,cur,Number(id),sNum,graph):CORE.allocationOutcome(DATAX,sNum,cur,Number(id),paint,graph);
  if(!out){$("#tMsg").textContent="Здесь ничего не меняется";return}
  if(allocSet.has(id)){
   if(out.remove.includes(sNum)){$("#tMsg").textContent="Нельзя снять стартовый узел";return}
@@ -282,7 +289,12 @@ function toggleNode(id){if(GEM_VAR>=0){flash("Стадия только для �
 // Stage view is read-only: class, ascendancy and reset edit the current build only
 function stageLocked(){if(GEM_VAR<0)return false;flash("Стадия только для просмотра: выберите «Текущий билд», чтобы менять дерево");renderTree();return true}
 $("#tClass").onchange=e=>{if(stageLocked())return;pushHist();treeCls=Number(e.target.value);treeAsc="";WS={};allocSet=new Set([startId()]);B().tree.cls=treeCls;commitTree();renderTree({fit:true})};
-$("#tAsc").onchange=e=>{if(stageLocked())return;pushHist();treeAsc=e.target.value;buildView();
+$("#tAsc").onchange=e=>{if(stageLocked())return;pushHist();
+ if(treeAsc&&treeAsc!==e.target.value){
+  const next=CORE.clearAscendancyAllocation(DATAX,treeAllocation(),treeAsc,Number(startId()));
+  allocSet=new Set(next.allocated.map(String));WS=next.weaponSets||{};
+ }
+ treeAsc=e.target.value;buildView();
  for(const id of [...allocSet])if(TREE.nodes[id]?.a&&TREE.nodes[id].a!==treeAsc){allocSet.delete(id);delete WS[id]}
  const af=ascStartId();if(af)allocSet.add(af);commitTree();if(af)fitTo(af,4000)};
 $("#tReset").onclick=()=>{if(stageLocked())return;pushHist();WS={};allocSet=new Set([startId()]);const af=ascStartId();if(af)allocSet.add(af);commitTree()};
