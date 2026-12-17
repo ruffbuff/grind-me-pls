@@ -23,15 +23,31 @@ FLASK_SLOTS.forEach((x,i)=>{SLOT_RU[x]="Фласка "+(i+1);SLOT_CLS[x]=["Flask
 const isItemSlot=x=>FLASK_SLOTS.includes(x)||CHARM_SLOTS.includes(x);
 function itemPool(cls){if(!ITEMDATA)return[];return Object.entries(ITEMDATA.items).filter(([,v])=>cls.includes(v.classLabel||v.itemClass)).map(([n,v])=>({name:n,cls:v.classLabel||v.itemClass,unique:v.rarity==="unique",img:IMG+v.icon+"?format=png"}))}
 // Тултип предмета без текста (выбран из списка): базовые строки игры, без модов, только для обычных предметов
+// What a slot item is in the data: a unique or a base by its name, a rare by its base line,
+// a magic item by the base inside its name ("Investigator's Amethyst Charm of the Surgeon" -> "Amethyst Charm")
+let NAMEIDX=null;
+function nameIndex(){const n=DB.length+(ITEMDATA?Object.keys(ITEMDATA.items).length:0);if(NAMEIDX&&NAMEIDX.n===n)return NAMEIDX;
+ const db=new Map();for(const d of DB)if(!db.has(d.name)||d.unique)db.set(d.name,d);
+ const names=[...new Set([...DB.map(d=>d.name),...(ITEMDATA?Object.keys(ITEMDATA.items):[])])].sort((a,b)=>b.length-a.length);
+ return NAMEIDX={n,db,names,magic:new Map()}}
+function baseOfName(name){const ix=nameIndex();if(!name)return null;if(ix.db.has(name)||(ITEMDATA&&ITEMDATA.items[name]))return name;
+ if(!ix.magic.has(name))ix.magic.set(name,ix.names.find(n=>n.length>3&&name.includes(n))||null);return ix.magic.get(name)}
+function itemKeys(it){if(!it)return[];const k=[it.name,it.base];if(it.text){const p=parseItem(it.text);k.push(p.base,p.name)}
+ return [...new Set(k.filter(Boolean))]}
+function dbItem(it){const ix=nameIndex();for(const k of itemKeys(it)){const d=ix.db.get(k)||ix.db.get(baseOfName(k));if(d)return d}return null}
+function dataItem(it){if(!ITEMDATA)return null;for(const k of itemKeys(it)){const v=ITEMDATA.items[k]||ITEMDATA.items[baseOfName(k)];if(v)return v}return null}
 function baseTip(it){if(!it||!TT||!ITEMDATA)return null;const v=ITEMDATA.items[it.name];if(!v||v.rarity!=="normal")return null;
  return gameTip({kind:"item",name:it.name,item:v,mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:"normal"})}
 // Фласки и чармы в той же сетке, что и экипировка (как на Maxroll): флаконы по бокам ряда, чармы между ними, ещё три фласки ниже
 const FLASK_POS={"Flask 1":["1","5"],"Charm 1":["2","5"],"Charm 2":["3","5"],"Charm 3":["4","5"],"Flask 2":["5","5"]};
 function renderFlaskRow(b,g,RO){
- FLASK_SLOTS.concat(CHARM_SLOTS).forEach(x=>{const it=RO?null:b.items[x];const v=it&&ITEMDATA?ITEMDATA.items[it.name]:null;
+ FLASK_SLOTS.concat(CHARM_SLOTS).forEach(x=>{const it=RO?null:b.items[x];const v=it?dataItem(it):null;
   const c=el("button","","pslot fcCard"+(it?" filled":"")+(v&&v.rarity==="unique"?" unique":""));c.style.gridColumn=FLASK_POS[x][0];c.style.gridRow=FLASK_POS[x][1];
   c.append(el("small",SLOT_RU[x],"plbl"));
-  if(v&&v.icon)c.append(pic(IMG+v.icon+"?format=png"));
+  if(v&&v.icon){const im=pic(IMG+v.icon+"?format=png");
+   // Flask art holds three fill states side by side: show the first one
+   if(FLASK_SLOTS.includes(x))im.addEventListener("load",()=>{if(im.naturalWidth>im.naturalHeight*1.5){im.style.aspectRatio=`${im.naturalWidth/3} / ${im.naturalHeight}`;im.style.objectFit="cover";im.style.objectPosition="0 0"}});
+   c.append(im)}
   c.append(el("span",it?it.name:"Пусто","pname"));
   if(!RO){c.onclick=()=>openPicker(x);c.onmouseenter=e=>showSlotTip(x,e.clientX,e.clientY);c.onmousemove=e=>positionTip(e.clientX,e.clientY);c.onmouseleave=hideTip}
   g.append(c)})}
@@ -43,12 +59,12 @@ function renderWsetBar(b){const box=$("#wsetBar");if(!box)return;box.textContent
 function renderSlots(){const g=$("#slots");g.textContent="";const b=B();if(GEM_VAR>=(b.variants||[]).length)GEM_VAR=-1;stageSwitch($("#slotStage"),renderSlots);renderWsetBar(b);const RO=GEM_VAR>=0,HINTS=curHints();
  const itemCount=Object.keys(b.items||{}).length,hints=Object.keys(b.slotHints||{}).length;
  $("#eqNote").textContent=itemCount?`В билде ${itemCount} предм. Нажмите на слот, чтобы заменить.`:(b.source==="bp"?`Файл Build Planner не содержит предметов. ${hints?"Подсказки из файла показаны в слотах.":""} Добавьте предметы вручную или вставьте из игры.`:"Предметов в билде нет. Выберите предмет в слоте или вставьте из игры.");
- curSlots(b).forEach(s=>{const it=RO?null:b.items[s];const found=it&&DB.find(d=>d.name===it.name);
+ curSlots(b).forEach(s=>{const it=RO?null:b.items[s];const found=it?dbItem(it):null;
   const c=el("button","","pslot"+(it?" filled":"")+(found&&found.unique?" unique":"")+(["Amulet","Ring 1","Ring 2"].includes(s)?" narrow":""));c.style.gridColumn=SLOT_POS[s][0];c.style.gridRow=SLOT_POS[s][1];
   c.append(el("small",SLOT_RU[s],"plbl"));
   const hint=HINTS[s];
   const hintName=hint?(hint.name||"").toLowerCase():"";
-  const hintItem=!found&&hintName?DB.find(d=>d.name.toLowerCase()===hintName):null;
+  const hintItem=!found&&hintName?dbItem({name:hint.name}):null;
   if(found)c.append(pic(found.img));else if(hintItem)c.append(pic(hintItem.img));
   c.append(el("span",it?it.name:(hint&&hint.name?hint.name:"Пусто"),"pname"+(!it&&hint?" hintname":"")));
   c.onclick=()=>{if(!RO)openPicker(s)};
@@ -64,10 +80,10 @@ function showSlotTip(s,x,y){const it=GEM_VAR>=0?null:B().items[s],hint=curHints(
  if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
  const gt=itemTip(it)||(!it?hintTip(s):baseTip(it));if(gt){TIP.textContent="";TIP.className="tip poe gtip";renderTT(TIP,gt);TIP.append(el("div",it?"Клик — заменить предмет":"Подсказка из файла билда. Клик — выбрать предмет","ts"));TIP.hidden=false;positionTip(x,y);return}
  TIP.textContent="";TIP.className="tip poe slottip";
- const db=it?DB.find(d=>d.name===it.name):null;
+ const db=it?dbItem(it):null;
  const name=it?it.name:(hint&&hint.name?hint.name:"Пусто");
  TIP.append(el("div",name,"tn"));
- const uv=it&&ITEMDATA?ITEMDATA.items[it.name]:null;
+ const uv=it?dataItem(it):null;
  TIP.append(el("div",[SLOT_RU[s],uv&&uv.category?uv.category:(db?db.cls:""),(db&&db.unique)||(uv&&uv.rarity==="unique")?"уникальный":""].filter(Boolean).join(" · "),"tk"));
  if(uv&&uv.flavourText&&uv.flavourText.length)uv.flavourText.forEach(f=>TIP.append(el("div",f,"tflav")));
  if(db&&db.unique&&!uv)TIP.append(el("div","Моды этого уникала пока не распознаны по данным: показано только название и класс.","ts"));

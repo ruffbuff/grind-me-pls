@@ -1,16 +1,44 @@
-// PoE2 Helper: десктопная оболочка. Интерфейс в frontend/index.html.
-// Rust делает то, что браузер не может: запрос к poe.ninja без CORS, ключи в системном хранилище,
-// файловое хранилище данных (билды, дерево, база, манифест версий).
+// PoE2 Helper: desktop shell. The UI lives in frontend/ (index.html, css/, js/).
+// Rust does what the webview cannot: requests without CORS (poe.ninja, build sites), keys in the OS
+// credential store, file storage (builds, settings, data cache), the game's Build Planner folder, image cache.
 use serde_json::Value;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::Manager;
 
 const KEYRING_SERVICE: &str = "poe2-helper";
+const USER_AGENT: &str = "PoE2Helper/0.1 (personal desktop app)";
 const PRICE_TTL: Duration = Duration::from_secs(3600);
 const PRICE_MIN_GAP: Duration = Duration::from_secs(3);
+const IMAGE_HOSTS: [&str; 3] = ["https://image.ggpk.exposed/", "https://assets.poe.ninja/", "https://poe.ninja/gen/image/"];
+// A PoB code is a few hundred KB at most; anything larger is not a build
+const MAX_POB_BYTES: usize = 4 * 1024 * 1024;
 
+// One HTTP client for the whole app: connections are reused, every request has a timeout
+fn http() -> Result<&'static reqwest::Client, String> {
+    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+    if let Some(c) = CLIENT.get() {
+        return Ok(c);
+    }
+    let c = reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(CLIENT.get_or_init(|| c))
+}
+
+async fn get_json(url: &str, query: &[(&str, &str)]) -> Result<Value, String> {
+    let resp = http()?.get(url).query(query).send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    resp.json().await.map_err(|e| e.to_string())
+}
+
+// ---------- Prices (poe.ninja) ----------
 struct PriceCache {
     league: String,
     at: Option<Instant>,
@@ -25,11 +53,11 @@ static PRICES: Mutex<PriceCache> = Mutex::new(PriceCache {
     last_request: None,
 });
 
-// Цены валют с poe.ninja: кэш на час, не чаще раза в 3 секунды
+// Currency prices: cached for an hour, at most one request every 3 seconds
 #[tauri::command]
 async fn fetch_prices(league: String, force: bool) -> Result<Value, String> {
     {
-        let c = PRICES.lock().map_err(|e| e.to_string())?;
+        let mut c = PRICES.lock().map_err(|e| e.to_string())?;
         if !force && c.league == league {
             if let (Some(at), Some(data)) = (c.at, &c.data) {
                 if at.elapsed() < PRICE_TTL {
@@ -42,23 +70,14 @@ async fn fetch_prices(league: String, force: bool) -> Result<Value, String> {
                 return Err("слишком часто, подождите несколько секунд".into());
             }
         }
+        c.last_request = Some(Instant::now());
     }
-    PRICES.lock().map_err(|e| e.to_string())?.last_request = Some(Instant::now());
-
-    let client = reqwest::Client::builder()
-        .user_agent("PoE2Helper/0.1 (personal desktop app)")
-        .build()
-        .map_err(|e| e.to_string())?;
-    let resp = client
-        .get("https://poe.ninja/poe2/api/economy/exchange/current/overview")
-        .query(&[("league", league.as_str()), ("type", "Currency")])
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !resp.status().is_success() {
-        return Err(format!("poe.ninja HTTP {}", resp.status()));
-    }
-    let data: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let data = get_json(
+        "https://poe.ninja/poe2/api/economy/exchange/current/overview",
+        &[("league", league.as_str()), ("type", "Currency")],
+    )
+    .await
+    .map_err(|e| format!("poe.ninja: {e}"))?;
     let mut c = PRICES.lock().map_err(|e| e.to_string())?;
     c.league = league;
     c.at = Some(Instant::now());
@@ -66,13 +85,63 @@ async fn fetch_prices(league: String, force: bool) -> Result<Value, String> {
     Ok(data)
 }
 
-// API-ключи: Windows Credential Manager, не файл
+// Leagues poe.ninja tracks for PoE2 (name, hardcore, indexed)
+#[tauri::command]
+async fn fetch_leagues() -> Result<Value, String> {
+    let d = get_json("https://poe.ninja/poe2/api/data/index-state", &[])
+        .await
+        .map_err(|e| format!("poe.ninja: {e}"))?;
+    Ok(d.get("economyLeagues").cloned().unwrap_or(Value::Array(vec![])))
+}
+
+// ---------- Build links (as Path of Building's BuildSiteTools.lua) ----------
+// A share link -> the URL of the raw PoB code. Only these hosts, only a plain id: no free-form URL is fetched.
+fn pob_download_url(link: &str) -> Option<String> {
+    let s = link.trim();
+    let rest = s.strip_prefix("https://").or_else(|| s.strip_prefix("http://")).unwrap_or(s);
+    let rest = rest.strip_prefix("www.").unwrap_or(rest);
+    let rest = rest.split(['?', '#']).next().unwrap_or("").trim_end_matches('/');
+    let (host, path) = rest.split_once('/')?;
+    let id_ok = |id: &str| !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    let pick = |prefix: &str| path.strip_prefix(prefix).filter(|id| id_ok(id)).map(str::to_string);
+    match host {
+        "maxroll.gg" => pick("poe2/pob/").map(|id| format!("https://maxroll.gg/poe2/api/pob/{id}")),
+        "pob.codes" => pick("b/").map(|id| format!("https://api.pob.codes/{id}/raw")),
+        "pobb.in" => pick("").map(|id| format!("https://pobb.in/pob/{id}")),
+        "poe.ninja" => pick("poe2/pob/").map(|id| format!("https://poe.ninja/poe2/pob/raw/{id}")),
+        "poe2.ninja" => pick("pob/").map(|id| format!("https://poe.ninja/poe2/pob/raw/{id}")),
+        "poe2db.tw" => pick("pob/").map(|id| format!("https://poe2db.tw/pob/{id}/raw")),
+        "pastebin.com" => pick("").map(|id| format!("https://pastebin.com/raw/{id}")),
+        "rentry.co" => pick("").map(|id| format!("https://rentry.co/paste/{id}/raw")),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+async fn fetch_pob(link: String) -> Result<String, String> {
+    let url = pob_download_url(&link).ok_or("ссылка не поддерживается: maxroll, pobb.in, poe.ninja, pob.codes, poe2db, pastebin, rentry")?;
+    let resp = http()?.get(&url).send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {}", resp.status()));
+    }
+    let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
+    if bytes.len() > MAX_POB_BYTES {
+        return Err("ответ слишком большой для кода PoB".into());
+    }
+    Ok(String::from_utf8_lossy(&bytes).trim().to_string())
+}
+
+// ---------- API keys: OS credential store, never a file ----------
 #[tauri::command]
 fn save_key(provider: String, key: String) -> Result<(), String> {
-    keyring::Entry::new(KEYRING_SERVICE, &provider)
-        .map_err(|e| e.to_string())?
-        .set_password(&key)
-        .map_err(|e| e.to_string())
+    let entry = keyring::Entry::new(KEYRING_SERVICE, &provider).map_err(|e| e.to_string())?;
+    if key.is_empty() {
+        return match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        };
+    }
+    entry.set_password(&key).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -87,7 +156,8 @@ fn load_key(provider: String) -> Result<String, String> {
     }
 }
 
-// Файловое хранилище: JSON-файлы в папке данных приложения. Имя только из латиницы, цифр и _
+// ---------- File storage: JSON files in the app data folder ----------
+// Name: latin letters, digits and _ only (no path tricks)
 fn store_path(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     let ok = !name.is_empty() && name.len() <= 40 && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if !ok {
@@ -98,12 +168,21 @@ fn store_path(app: &tauri::AppHandle, name: &str) -> Result<PathBuf, String> {
     Ok(dir.join(format!("{name}.json")))
 }
 
+// Write to a temp file, then rename over the target: a crash mid-write never leaves half a file
+fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn store_write(app: tauri::AppHandle, name: String, data: String) -> Result<(), String> {
     let path = store_path(&app, &name)?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    // The previous version stays as <name>.json.bak: one step back if the new state turns out broken
+    if path.exists() {
+        let _ = std::fs::copy(&path, path.with_extension("json.bak"));
+    }
+    write_atomic(&path, data.as_bytes())
 }
 
 #[tauri::command]
@@ -115,27 +194,35 @@ fn store_read(app: tauri::AppHandle, name: String) -> Result<String, String> {
         Err(e) => Err(e.to_string()),
     }
 }
-// Build Planner: файлы *.build в папке игры Documents\My Games\Path of Exile 2\BuildPlanner
+
+// ---------- Build Planner: *.build files in Documents\My Games\Path of Exile 2\BuildPlanner ----------
 fn bp_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let docs = app.path().document_dir().map_err(|e| e.to_string())?;
     Ok(docs.join("My Games").join("Path of Exile 2").join("BuildPlanner"))
 }
 
 #[tauri::command]
-fn bp_list(app: tauri::AppHandle) -> Result<Vec<serde_json::Value>, String> {
+fn bp_list(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
     let dir = bp_dir(&app)?;
     if !dir.exists() {
         return Ok(vec![]);
     }
     let mut out = vec![];
-    for entry in std::fs::read_dir(&dir).map_err(|e| e.to_string())? {
-        let path = entry.map_err(|e| e.to_string())?.path();
-        if path.extension().map(|x| x == "build").unwrap_or(false) {
-            let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let data = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-            let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-            out.push(serde_json::json!({ "name": name, "data": data, "modified": modified }));
+    for entry in std::fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {
+        let path = entry.path();
+        if !path.extension().map(|x| x == "build").unwrap_or(false) {
+            continue;
         }
+        // One unreadable file must not hide the others
+        let Ok(data) = std::fs::read_to_string(&path) else { continue };
+        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let modified = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        out.push(serde_json::json!({ "name": name, "data": data, "modified": modified }));
     }
     Ok(out)
 }
@@ -144,14 +231,14 @@ fn bp_list(app: tauri::AppHandle) -> Result<Vec<serde_json::Value>, String> {
 fn bp_write(app: tauri::AppHandle, name: String, data: String) -> Result<String, String> {
     let dir = bp_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let safe: String = name.chars().filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-' || *c == '_').collect();
+    let safe: String = name.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_')).take(80).collect();
     let safe = if safe.trim().is_empty() { "build".to_string() } else { safe.trim().to_string() };
     let path = dir.join(format!("{safe}.build"));
-    std::fs::write(&path, data).map_err(|e| e.to_string())?;
+    write_atomic(&path, data.as_bytes())?;
     Ok(path.to_string_lossy().to_string())
 }
 
-// Кэш картинок на диске: первая загрузка из сети, дальше из папки кэша приложения
+// ---------- Image cache: first load from the network, then from the app cache folder ----------
 fn fnv1a(bytes: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in bytes {
@@ -161,72 +248,46 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     h
 }
 
-#[tauri::command]
-async fn img_cache(app: tauri::AppHandle, url: String) -> Result<String, String> {
-    use base64::Engine;
-    let allowed = url.starts_with("https://image.ggpk.exposed/") || url.starts_with("https://assets.poe.ninja/") || url.starts_with("https://poe.ninja/gen/image/");
-    if !allowed {
-        return Err("адрес картинки не разрешён".into());
-    }
-    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("images");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let file = dir.join(format!("{:016x}.img", fnv1a(url.as_bytes())));
-    let bytes: Vec<u8> = if file.exists() {
-        std::fs::read(&file).map_err(|e| e.to_string())?
-    } else {
-        let resp = img_client()?.get(&url).send().await.map_err(|e| e.to_string())?;
-        if !resp.status().is_success() {
-            return Err(format!("HTTP {}", resp.status()));
-        }
-        let b = resp.bytes().await.map_err(|e| e.to_string())?.to_vec();
-        std::fs::write(&file, &b).map_err(|e| e.to_string())?;
-        b
-    };
-    let mime = if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/png" };
-    Ok(format!("data:{};base64,{}", mime, base64::engine::general_purpose::STANDARD.encode(&bytes)))
-}
-
-// Один HTTP-клиент на все картинки: соединения переиспользуются, рукопожатие не повторяется на каждую картинку
-fn img_client() -> Result<&'static reqwest::Client, String> {
-    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    if let Some(c) = CLIENT.get() {
-        return Ok(c);
-    }
-    let c = reqwest::Client::builder()
-        .user_agent("PoE2Helper/0.1 (personal desktop app)")
-        .build()
-        .map_err(|e| e.to_string())?;
-    Ok(CLIENT.get_or_init(|| c))
-}
-
-// Скачивает картинку в кэш на диск, если её там ещё нет. Возвращает путь к файлу.
-async fn img_fetch(app: tauri::AppHandle, url: String) -> Result<std::path::PathBuf, String> {
-    let allowed = url.starts_with("https://image.ggpk.exposed/") || url.starts_with("https://assets.poe.ninja/") || url.starts_with("https://poe.ninja/gen/image/");
-    if !allowed {
+// Downloads an image into the disk cache unless it is already there. Returns the file path.
+async fn img_fetch(app: &tauri::AppHandle, url: &str) -> Result<PathBuf, String> {
+    if !IMAGE_HOSTS.iter().any(|h| url.starts_with(h)) {
         return Err("адрес картинки не разрешён".into());
     }
     let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("images");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join(format!("{:016x}.img", fnv1a(url.as_bytes())));
     if !file.exists() {
-        let resp = img_client()?.get(&url).send().await.map_err(|e| e.to_string())?;
+        let resp = http()?.get(url).send().await.map_err(|e| e.to_string())?;
         if !resp.status().is_success() {
             return Err(format!("HTTP {}", resp.status()));
         }
         let b = resp.bytes().await.map_err(|e| e.to_string())?;
-        std::fs::write(&file, &b).map_err(|e| e.to_string())?;
+        // Atomic: two parallel requests for one image never read a half-written file
+        write_atomic(&file, &b)?;
     }
     Ok(file)
 }
 
-// Предзагрузка списка картинок в кэш: по 8 параллельно. Возвращает, сколько стало доступно.
+#[tauri::command]
+async fn img_cache(app: tauri::AppHandle, url: String) -> Result<String, String> {
+    use base64::Engine;
+    let file = img_fetch(&app, &url).await?;
+    let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
+    let mime = if bytes.starts_with(b"RIFF") { "image/webp" } else { "image/png" };
+    Ok(format!("data:{};base64,{}", mime, base64::engine::general_purpose::STANDARD.encode(&bytes)))
+}
+
+// Prefetches a list of images into the cache, 8 at a time. Returns how many are available.
 #[tauri::command]
 async fn img_prefetch(app: tauri::AppHandle, urls: Vec<String>) -> Result<usize, String> {
     let mut ok = 0;
     for chunk in urls.chunks(8) {
         let handles: Vec<_> = chunk
             .iter()
-            .map(|u| tauri::async_runtime::spawn(img_fetch(app.clone(), u.clone())))
+            .map(|u| {
+                let (app, u) = (app.clone(), u.clone());
+                tauri::async_runtime::spawn(async move { img_fetch(&app, &u).await })
+            })
             .collect();
         for h in handles {
             if let Ok(Ok(_)) = h.await {
@@ -237,18 +298,47 @@ async fn img_prefetch(app: tauri::AppHandle, urls: Vec<String>) -> Result<usize,
     Ok(ok)
 }
 
-fn main() {    tauri::Builder::default()
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             fetch_prices,
+            fetch_leagues,
+            fetch_pob,
             img_prefetch,
+            img_cache,
             save_key,
             load_key,
             store_write,
             store_read,
             bp_list,
-            bp_write,
-            img_cache
+            bp_write
         ])
         .run(tauri::generate_context!())
         .expect("error while running PoE2 Helper");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pob_download_url;
+
+    #[test]
+    fn build_links_map_to_raw_urls() {
+        let cases = [
+            ("https://pobb.in/AbC_12-x", Some("https://pobb.in/pob/AbC_12-x")),
+            ("https://maxroll.gg/poe2/pob/abc123", Some("https://maxroll.gg/poe2/api/pob/abc123")),
+            ("https://poe.ninja/poe2/pob/1a2b", Some("https://poe.ninja/poe2/pob/raw/1a2b")),
+            ("https://pob.codes/b/xyz?ref=1", Some("https://api.pob.codes/xyz/raw")),
+            ("https://poe2db.tw/pob/q1/", Some("https://poe2db.tw/pob/q1/raw")),
+            ("https://pastebin.com/Zz9", Some("https://pastebin.com/raw/Zz9")),
+            ("https://rentry.co/abc", Some("https://rentry.co/paste/abc/raw")),
+            ("https://evil.com/pobb.in/x", None),
+            ("https://pobb.in/../etc", None),
+            ("https://pobb.in/a/b", None),
+            ("javascript:alert(1)", None),
+        ];
+        for (link, want) in cases {
+            assert_eq!(pob_download_url(link).as_deref(), want, "{link}");
+        }
+    }
 }

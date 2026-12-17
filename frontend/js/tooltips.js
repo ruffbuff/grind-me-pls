@@ -101,9 +101,11 @@ function hintTip(s){const h=curHints()[s];if(!h||!h.text||!TT||!ITEMDATA)return 
  return gameTip({kind:"item",name:key,item,mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:item.rarity==="unique"?"unique":"normal",explicits})}
 function itemTip(it){if(it&&!it.text&&it.mods&&it.mods.length&&TT&&ITEMDATA&&ITEMDATA.items[it.name]){return gameTip({kind:"item",name:it.name,item:ITEMDATA.items[it.name],mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:ITEMDATA.items[it.name].rarity==="unique"?"unique":"rare",title:it.title||undefined,explicits:it.mods.map(x=>({id:x.id,values:x.values}))})}
  if(!it||!it.text||!TT||!ITEMDATA)return null;const p=parseItem(it.text);
- const item=ITEMDATA.items[p.base]||ITEMDATA.items[p.name];if(!item)return null;
+ const baseKey=(/unique/i.test(p.rarity)?[p.name,p.base]:[p.base,p.name]).map(baseOfName).find(k=>k&&ITEMDATA.items[k]);const item=baseKey&&ITEMDATA.items[baseKey];if(!item)return null;
  const explicits=[];let unmatched=0;
- for(const l of p.mods){if(/^\{/.test(l))continue;const m=matchMod(l,ITEMDATA.index);if(m)explicits.push(m);else unmatched++}
+ // The game marks lines: implicits, runes and enchants come from the base, crafted/fractured/desecrated are still explicits
+ for(const l0 of p.mods){if(/^\{/.test(l0)||/\((implicit|rune|enchant)\)$/i.test(l0))continue;
+  const l=l0.replace(/\s*\((crafted|fractured|desecrated)\)$/i,"");const m=matchMod(l,ITEMDATA.index);if(m)explicits.push(m);else unmatched++}
  if(unmatched)return null;
- const rarity=p.rarity.toLowerCase();const named=(rarity==="rare"||rarity==="unique")&&p.name!==p.base;
- return gameTip({kind:"item",name:ITEMDATA.items[p.base]?p.base:p.name,item,mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:["normal","magic","rare","unique"].includes(rarity)?rarity:undefined,title:named?p.name:undefined,explicits})}
+ const rarity=p.rarity.toLowerCase();const named=rarity!=="normal"&&p.name!==baseKey;
+ return gameTip({kind:"item",name:baseKey,item,mods:ITEMDATA.mods,descriptions:ITEMDATA.desc,rarity:["normal","magic","rare","unique"].includes(rarity)?rarity:undefined,title:named?p.name:undefined,explicits})}

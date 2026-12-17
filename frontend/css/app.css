@@ -264,6 +264,8 @@ a.coverTag:hover{border-color:var(--gold);color:var(--gold)}
 .tip.poe .hubopt.on{color:#e4c76a;background:rgba(228,199,106,.08)}.pslot{position:relative}
 .pslot img{margin-bottom:0}
 .pslot .plbl,.pslot .pname{display:none}
+/* Empty slot: show its name in the middle so the layout reads without hovering */
+.pslot:not(.filled) .plbl{display:block;position:static;color:#6f7d88;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
 .pslot .pname{position:absolute;bottom:4px;left:4px;right:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gtip{padding:0;min-width:240px;max-width:380px}
 .ttHdr{display:grid;grid-template-columns:auto 1fr auto;align-items:stretch;min-height:40px}

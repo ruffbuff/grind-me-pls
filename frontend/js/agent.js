@@ -46,7 +46,7 @@ const TOOLS=[
    return{focus,points_left:b.tree.total?Math.max(0,b.tree.total-(countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws)?.main||0)):"не задано",
     candidates:scored,note:scored.length?"Выбирай из кандидатов, объясни почему; не выдумывай узлы, которых нет в списке.":"Подходящих узлов рядом нет: уточни цель или проверь ветку."}}},
  {name:"get_data_status",description:"Версии и время загрузки данных: база RePoE, дерево, цены.",params:{},required:[],
-  run:()=>{let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}return{repoe:MAN.repoe||null,tree:MAN.tree||null,prices_at:pr?new Date(pr.at).toISOString():null,items:DB.length,gems:GEMS.length}}},
+  run:()=>{let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}return{repoe:MAN.repoe||null,tree:TREE_VER?{patch:TREE_VER.patch,built:TREE_VER.built}:null,prices_at:pr?new Date(pr.at).toISOString():null,items:DB.length,gems:GEMS.length}}},
  {name:"calc_dps",description:"DPS по формуле приложения: удар × скорость × (1 + шанс крита × бонус крит. урона).",params:{hit:{type:"number"},aps:{type:"number"},crit_chance_pct:{type:"number"},crit_bonus_pct:{type:"number"}},required:["hit","aps","crit_chance_pct","crit_bonus_pct"],
   run:a=>({dps:Math.round(a.hit*a.aps*(1+Math.min(a.crit_chance_pct,100)/100*a.crit_bonus_pct/100))})},
  {name:"calc_craft",description:"Ожидаемое число попыток крафта по шансу за попытку (%) и числу попыток по карману.",params:{chance_pct:{type:"number"},attempts:{type:"number"}},required:["chance_pct","attempts"],
@@ -110,6 +110,5 @@ async function send(){const q=$("#q").value.trim();if(!q||busy)return;
   if(r.text)history.push({role:"user",content:q},{role:"assistant",content:r.text})}
  catch(e){wait.textContent="Запрос не прошёл: "+e.message+". Проверьте ключ, модель и сеть.";$("#q").value=q}
  busy=false;$("#send").disabled=false}
-$("#send").onclick=send;
 $("#send").onclick=send;
 $("#q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};

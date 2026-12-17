@@ -1,6 +1,6 @@
 // ---------- Настройки агента ----------
 const DEFAULT_MODEL={claude:"claude-sonnet-5-5",openai:""};
-function renderSettings(){syncSettingsUI();$("#prov").value=SET.provider;$("#key").value=KEY;$("#remember").checked=!!SET.remember;
+function renderSettings(){syncSettingsUI();$("#league").value=SET.league||"";$("#league").placeholder=DEFAULT_LEAGUE;$("#prov").value=SET.provider;$("#key").value=KEY;$("#remember").checked=!!SET.remember;
  $("#rememberWrap").style.display=TAURI?"flex":"none";fillModels()}
 function fillModels(){const sel=$("#model"),list=SET.models[SET.provider]||[];sel.textContent="";
  if(!list.length){const v=SET.model||DEFAULT_MODEL[SET.provider]||"";sel.append(new Option(v||"— загрузите список —",v));$("#modelStatus").textContent="Нажмите «Загрузить список моделей», чтобы выбрать из доступных.";return}
@@ -10,8 +10,19 @@ $("#model").onchange=e=>{SET.model=e.target.value;saveSettings()};
 $("#prov").onchange=async e=>{SET.provider=e.target.value;SET.model=SET.model&&SET.provider==="claude"&&!SET.model.startsWith("gpt")?SET.model:(DEFAULT_MODEL[SET.provider]||"");
  KEY=TAURI&&SET.remember?await invoke("load_key",{provider:SET.provider}).catch(()=>""):"";$("#key").value=KEY;saveSettings();fillModels()};
 $("#key").oninput=e=>{KEY=e.target.value.trim()};
-$("#key").onchange=()=>{if(TAURI&&SET.remember&&KEY)invoke("save_key",{provider:SET.provider,key:KEY}).catch(()=>{})};
-$("#remember").onchange=e=>{SET.remember=e.target.checked;saveSettings();if(SET.remember&&KEY)invoke("save_key",{provider:SET.provider,key:KEY}).catch(()=>{})};
+// Remembered key follows the field: a cleared field or an unchecked box removes it from the credential store
+$("#key").onchange=()=>{if(TAURI&&SET.remember)invoke("save_key",{provider:SET.provider,key:KEY}).catch(e=>flash("Ключ не сохранён: "+e))};
+$("#remember").onchange=e=>{SET.remember=e.target.checked;saveSettings();if(!TAURI)return;
+ if(SET.remember){if(KEY)invoke("save_key",{provider:SET.provider,key:KEY}).catch(e=>flash("Ключ не сохранён: "+e))}
+ else for(const p of ["claude","openai"])invoke("save_key",{provider:p,key:""}).catch(()=>{})};
+// League: free text with suggestions from poe.ninja; prices are cached per league
+$("#league").onchange=e=>{SET.league=e.target.value.trim();saveSettings();$("#priceTable").textContent="";renderOverview()};
+$("#loadLeagues").onclick=async()=>{const st=$("#leagueStatus");if(!TAURI){st.textContent="Список лиг доступен в десктопном приложении (poe.ninja закрыт для браузера)";return}
+ st.textContent="Загружаю…";
+ try{const list=await invoke("fetch_leagues");const dl=$("#leagueList");dl.textContent="";
+  list.forEach(l=>dl.append(new Option(l.displayName||l.name,l.name)));
+  st.textContent="Лиги с ценами: "+list.filter(l=>l.indexed).map(l=>l.name).join(", ")+". Выберите в поле выше."}
+ catch(e){st.textContent="Не загрузилось: "+e}};
 $("#loadModels").onclick=async()=>{const p=SET.provider;$("#modelStatus").textContent="Загружаю список…";
  try{let list=[];
   if(p==="claude"){let after="";for(let i=0;i<10;i++){const d=await getJSON("https://api.anthropic.com/v1/models?limit=100"+(after?"&after_id="+encodeURIComponent(after):""),

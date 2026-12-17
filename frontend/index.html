@@ -207,12 +207,21 @@
      <button id="dataCheck">Проверить обновления</button>
      <button id="dataFull">Загрузить всё заново</button>
     </div>
-    <small>Проверка сравнивает версии с источниками: дату изменения файла RePoE и последний коммит репозитория дерева. Цены обновляются по кнопке во вкладке «Инструменты» и сами раз в час.</small>
+    <small>Проверка сравнивает дату изменения файлов RePoE с загруженной версией. Дерево, тултипы и предметы собираются из патча игры локально (tools/tree-build). Цены обновляются по кнопке во вкладке «Инструменты» и сами раз в час.</small>
    </div>
   </section>
 
   <!-- Настройки -->
   <section class="view" id="view-settings">
+   <div class="card">
+    <h2>Игра</h2>
+    <div class="row">
+     <label style="flex:1">Лига (цены, обложка билда, помощник)<input id="league" list="leagueList" placeholder="Conquerors of Wraeclast"></label>
+     <button id="loadLeagues">Загрузить лиги с poe.ninja</button>
+    </div>
+    <datalist id="leagueList"></datalist>
+    <small id="leagueStatus"></small>
+   </div>
    <div class="card">
     <h2>Интерфейс</h2>
     <label>Тема<select id="theme"><option value="system">Как в системе</option><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label>
@@ -271,10 +280,11 @@
  <div class="row"><button id="clear">Очистить слот</button><button id="close">Закрыть</button></div>
 </div></dialog>
 
-<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" placeholder="Код Path of Building (целиком)"></textarea><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
+<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
 
 <script src="js/core.js"></script>
 <script src="js/builds.js"></script>
+<script src="js/pob.js"></script>
 <script src="js/equipment.js"></script>
 <script src="js/gems.js"></script>
 <script src="js/tree.js"></script>

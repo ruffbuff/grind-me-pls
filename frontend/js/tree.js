@@ -270,16 +270,19 @@ function toggleNode(id){if(GEM_VAR>=0){flash("Стадия только для �
  const paint=Number($("#tPaint").value)||0;
  const out=CORE.allocationOutcome(DATAX,sNum,cur,Number(id),paint,graph);
  if(!out){$("#tMsg").textContent="Здесь ничего не меняется";return}
- pushHist();if(allocSet.has(id)){
+ if(allocSet.has(id)){
   if(out.remove.includes(sNum)){$("#tMsg").textContent="Нельзя снять стартовый узел";return}
-  out.remove.forEach(x=>{allocSet.delete(String(x));delete WS[String(x)]})}
+  pushHist();out.remove.forEach(x=>{allocSet.delete(String(x));delete WS[String(x)]})}
  else{
   if(!out.add.length){$("#tMsg").textContent="Узел не соединён с выбранными";return}
-  out.add.forEach(x=>{allocSet.add(String(x));if(paint)WS[String(x)]=paint;else delete WS[String(x)]})}
+  pushHist();out.add.forEach(x=>{allocSet.add(String(x));if(paint)WS[String(x)]=paint;else delete WS[String(x)]})}
  (out.promote||[]).forEach(x=>{delete WS[String(x)]});
- commitTree()}$("#tClass").onchange=e=>{pushHist();treeCls=Number(e.target.value);treeAsc="";allocSet=new Set([startId()]);B().tree.cls=treeCls;commitTree();renderTree({fit:true})};
-$("#tAsc").onchange=e=>{pushHist();treeAsc=e.target.value;buildView();
- for(const id of [...allocSet])if(TREE.nodes[id].a&&TREE.nodes[id].a!==treeAsc)allocSet.delete(id);
+ commitTree()}
+// Stage view is read-only: class, ascendancy and reset edit the current build only
+function stageLocked(){if(GEM_VAR<0)return false;flash("Стадия только для просмотра: выберите «Текущий билд», чтобы менять дерево");renderTree();return true}
+$("#tClass").onchange=e=>{if(stageLocked())return;pushHist();treeCls=Number(e.target.value);treeAsc="";WS={};allocSet=new Set([startId()]);B().tree.cls=treeCls;commitTree();renderTree({fit:true})};
+$("#tAsc").onchange=e=>{if(stageLocked())return;pushHist();treeAsc=e.target.value;buildView();
+ for(const id of [...allocSet])if(TREE.nodes[id]?.a&&TREE.nodes[id].a!==treeAsc){allocSet.delete(id);delete WS[id]}
  const af=ascStartId();if(af)allocSet.add(af);commitTree();if(af)fitTo(af,4000)};
-$("#tReset").onclick=()=>{if(GEM_VAR>=0){flash("Стадия только для просмотра");return}pushHist();WS={};allocSet=new Set([startId()]);const af=ascStartId();if(af)allocSet.add(af);commitTree()};
+$("#tReset").onclick=()=>{if(stageLocked())return;pushHist();WS={};allocSet=new Set([startId()]);const af=ascStartId();if(af)allocSet.add(af);commitTree()};
 $("#tTotal").oninput=e=>{B().tree.total=+e.target.value||0;save()};

@@ -29,6 +29,7 @@ function bpCanonKeys(keys){const roots=[],canon=new Map();for(const k of [...key
  const r=roots.find(x=>x.length>=10&&k.toLowerCase().startsWith(x.toLowerCase()));if(r!==undefined)canon.set(k,r);else{roots.push(k);canon.set(k,k)}}return canon}
 function importBpFolder(files){const groups=new Map();
  for(const f of files){let j;try{j=JSON.parse(f.data)}catch(e){continue}
+  if(!j||typeof j!=="object"||(!Array.isArray(j.passives)&&!Array.isArray(j.skills)))continue;
   const {stage,key}=bpStageKey(f.name||j.name);if(!groups.has(key))groups.set(key,[]);groups.get(key).push({stage,j,mod:f.modified})}
  let n=0;
  const canon=bpCanonKeys([...groups.keys()]);const merged=new Map(),names=new Map();
