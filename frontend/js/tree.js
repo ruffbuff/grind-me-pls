@@ -212,6 +212,7 @@ function setupTreeInput(){const cv=treeCanvas;
    if(drag.moved){VIEW.tx+=dx;VIEW.ty+=dy;drag.x=e.clientX;drag.y=e.clientY;hideTip();queueDraw()}return}
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   const hi=hubHit(x,y);
+  // unslop-anything-ignore welcome-back
   if(hi!==null){if(HOVER_HUB!==hi||hovered){HOVER_HUB=hi;hovered=null;showHubTip(hi,e.clientX,e.clientY);queueDraw()}else positionTip(e.clientX,e.clientY);return}
   if(HOVER_HUB!==null){HOVER_HUB=null;hideTip();queueDraw()}
   const n=nodeAtScreen(x,y),id=n?String(n.skill):null;
@@ -240,7 +241,7 @@ function renderBudget(c){const box=$("#tBudget");if(!box)return;box.textContent=
   x.append(el("span",label,"bLbl"),el("b",`${used} / ${lim}`));x.title=`Новые узлы пишутся в «${label}»`;
   x.onclick=()=>{$("#tPaint").value=String(m);renderBudget(c)};box.append(x)};
  seg(0,"Основа",c.base,basicLim,"#c9a24a");seg(1,"Набор I",c.set1,setLim,"#e0692c");seg(2,"Набор II",c.set2,setLim,"#4aa3ff");
- box.append(el("span",`Асценданси ${c.asc}`,"bAsc"))}
+ const a=el("div","","bSeg bInfo");a.style.setProperty("--c","#b07ce8");a.append(el("span","Асцендант","bLbl"),el("b",`${c.asc} / 8`));box.append(a)}
 function renderTree(opts={}){if(!TREE){$("#treeNote").textContent="Дерево ещё не загружено.";return}
  const b=B();if(b.tree.cls==null||!TREE.starts[b.tree.cls])b.tree.cls=TREE.classes[0].id;
  stageSwitch($("#treeStage"),()=>renderTree());
@@ -252,14 +253,14 @@ function renderTree(opts={}){if(!TREE){$("#treeNote").textContent="Дерево 
  ascs.forEach(o=>as.append(new Option(o.name,o.id)));
  if(!ascs.some(o=>o.id===treeAsc))treeAsc="";as.value=treeAsc;
  WS={...(src.ws||{})};allocSet=new Set((src.nodes||[]).filter(vis));allocSet.add(startId());const af=ascStartId();if(af)allocSet.add(af);{const cc=countTree([...allocSet],treeCls,treeAsc,WS);if(cc)renderBudget(cc)}
- $("#tTotal").value=b.tree.total||0;
+ $("#tTotal").value=b.tree.total||"";
  buildView();
  if(opts.fit)fitTo(startId());
  queueDraw();
  const v=TREE_VER?`Патч данных: ${TREE_VER.patch}. `:"";
  $("#treeNote").textContent=`${v}Колесо: масштаб, перетаскивание: сдвиг, клик по узлу: выбрать или снять.`}
 function commitTree(){const b=B();b.tree.nodes=[...allocSet];b.tree.cls=treeCls;b.tree.asc=treeAsc;b.tree.ws={...WS};save();queueDraw();
- const c=countTree([...allocSet],treeCls,treeAsc,WS);$("#tInfo").textContent=c?`Пассивные: ${c.main} · асценданси: ${c.asc} · основа ${c.base} · набор 1 ${c.set1} · набор 2 ${c.set2}`:"";if(c)renderBudget(c);renderOverview()}
+ const c=countTree([...allocSet],treeCls,treeAsc,WS);$("#tInfo").textContent=c?`Пассивные ${c.main} (основа ${c.base}, набор I ${c.set1}, набор II ${c.set2}), асценданси ${c.asc}`:"";if(c)renderBudget(c);renderOverview()}
 // Клик по узлу: правила выбора из движка (как в Path of Building): путь к узлу, снятие с пересчётом зависимостей
 function toggleNode(id){if(GEM_VAR>=0){flash("Стадия только для просмотра: выберите «Текущий билд», чтобы менять дерево");return}if(!vis(id))return;const start=startId(),af=ascStartId();$("#tMsg").textContent="";
  if(id===start){$("#tMsg").textContent="Стартовый узел выбран по классу";return}

@@ -69,12 +69,12 @@
   </label>
  </details>
  <div class="card">
-     <h3>Сводка</h3>
-     <output id="sumOut"></output>
+     <h3>Что в билде</h3>
+     <div id="sumOut" class="sumList"></div>
      <div class="row">
       <button id="dup">Дублировать</button>
       <button id="exp">Экспорт JSON</button><button id="bpExport">Экспорт в Build Planner</button>
-      <button id="delBuild">Удалить билд</button>
+      <span class="sp"></span><button id="delBuild" class="danger">Удалить билд</button>
      </div>
     </div>
    </div>
@@ -92,7 +92,7 @@
    <div class="card">
      <h2>Разбор предмета из игры</h2>
      <small>Скопируйте предмет в игре (Ctrl+C) и вставьте сюда: увидите уровень предмета, основу и моды.</small>
-     <textarea id="itemPaste" rows="6" placeholder="Текст предмета из игры"></textarea>
+     <textarea id="itemPaste" rows="6" aria-label="Текст предмета из игры" placeholder="Текст предмета из игры"></textarea>
      <div id="itemOut" style="display:grid;gap:2px"></div>
     </div>
 </div>
@@ -100,10 +100,10 @@
    <div class="tab" id="tab-gems">
     <div class="card">
      <h2>Камни</h2>
-     <input id="gsearch" placeholder="Поиск камня (название на английском)">
+     <input id="gsearch" aria-label="Поиск камня (название на английском)" placeholder="Поиск камня (название на английском)">
      <div id="gfound"></div>
      <div class="gview" id="gview"></div>
-     <details><summary>Редактировать текстом</summary><textarea id="gems" rows="6" placeholder="Один сетап на строку: умение + поддержки"></textarea></details>
+     <details><summary>Редактировать текстом</summary><textarea id="gems" rows="6" aria-label="Один сетап на строку" placeholder="Один сетап на строку: умение + поддержки"></textarea></details>
     </div>
    </div>
 
@@ -120,7 +120,7 @@
     <div class="treebar">
      <select id="tClass" aria-label="Класс"></select>
      <select id="tAsc" aria-label="Асценданси"></select>
-     <label style="display:flex;align-items:center;gap:6px">Всего очков <input id="tTotal" type="number" min="0"></label>
+     <label class="inl">Лимит очков основы <input id="tTotal" type="number" min="0" placeholder="123"></label>
      <button id="tUndo" disabled title="Отменить последнее действие (Ctrl+Z)">↶ Отменить</button>
      <button id="tReset">Сбросить узлы</button>
      <select id="tPaint" hidden aria-label="Набор оружия для выбора узлов"><option value="0">Выбор: основа</option><option value="1">Выбор: набор оружия 1</option><option value="2">Выбор: набор оружия 2</option></select>
@@ -137,7 +137,7 @@
      <h2>Заметки</h2>
      <div id="notesView" class="notesview"></div>
      <button id="notesEdit">Редактировать</button>
-     <div id="notesBox" hidden><textarea id="notes" rows="14" placeholder="Заметки, порядок пассивок, что купить"></textarea></div>
+     <div id="notesBox" hidden><textarea id="notes" rows="14" aria-label="Заметки, порядок пассивок, что купить" placeholder="Заметки, порядок пассивок, что купить"></textarea></div>
     </div>
    </div>
   </section>
@@ -147,11 +147,14 @@
    <div class="grid2">
     <div class="card">
      <h2>Урон в секунду</h2>
-     <label>Средний удар<input id="hit" type="number" value="500"></label>
-     <label>Атак или кастов в секунду<input id="aps" type="number" value="1.5"></label>
-     <label>Шанс крита, %<input id="cc" type="number" value="20"></label>
-     <label>Бонус крит. урона, %<input id="cb" type="number" value="100"></label>
-     <output id="dpsOut"></output>
+     <div class="dpsGrid">
+      <label>Средний удар<input id="hit" type="number" min="0" value="500"></label>
+      <label>Атак или кастов в секунду<input id="aps" type="number" min="0" step="0.05" value="1.5"></label>
+      <label>Шанс крита, %<input id="cc" type="number" min="0" max="100" value="20"></label>
+      <label>Бонус крит. урона, %<input id="cb" type="number" min="0" value="100"></label>
+     </div>
+     <output id="dpsOut" class="dpsOut" for="hit aps cc cb"></output>
+     <small>Без учёта сопротивлений врага, брони и уклонения.</small>
     </div>
    </div>
    <div class="card">
@@ -178,19 +181,19 @@
     <section class="view" id="view-craft">
   <div class="card">
    <h2>Крафт предметов</h2>
-   <small>Как пользоваться: 1) выберите базу слева; 2) укажите уровень предмета: он решает, какие тиры доступны; 3) отметьте нужные семейства модов, в блоке «Цель» будет оценка числа попыток. Наведите на мод, чтобы увидеть все тиры. Пул модов точный (теги основы и уровень). Шансы приблизительные: настоящие веса модов PoE2 в данных игры скрыты.</small>
+   <small>Пул модов точный: по тегам основы и уровню предмета. Шансы приблизительные, настоящие веса модов PoE2 GGG держит на сервере.</small>
   </div>
   <div class="craftWrap">
    <div class="card cBasesCard">
     <h3>1. База</h3>
-    <input id="cFind" placeholder="Поиск базы">
-    <div class="cchips" id="cClasses"></div>
+    <input id="cFind" aria-label="Поиск базы" placeholder="Поиск базы">
+    <label class="inl">Тип <select id="cClasses"><option value="all">Все</option></select></label>
     <div class="bcGrid" id="cBases"></div>
    </div>
    <div class="card cModsCard">
     <h3>2. Основа и моды</h3>
     <div id="cSel" class="cSel"></div>
-    <div class="cFilterRow"><input id="cFilter" placeholder="Фильтр по тексту мода"></div>
+    <div class="cFilterRow"><input id="cFilter" aria-label="Фильтр по тексту мода" placeholder="Фильтр по тексту мода"></div>
     <div class="cCols">
      <div><h4>Префиксы</h4><div class="modlist" id="cPre"></div></div>
      <div><h4>Суффиксы</h4><div class="modlist" id="cSuf"></div></div>
@@ -254,7 +257,7 @@
  </main>
 
  <aside class="agent" id="agent">
-  <div id="log" aria-live="polite"><div class="msg">Привет! Спрашивайте что угодно: про билд, дерево, предметы или цены.</div></div>
+  <div id="log" aria-live="polite"><div class="msg">Вопрос про открытый билд, дерево, предметы, моды или цены валют. Помощник сам смотрит базу игры и сводку билда.</div></div>
   <small id="usage"></small>
   <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="attachBuild"> Всегда прикреплять текущий билд</label>
   <textarea id="q" rows="3" aria-label="Вопрос"></textarea>
@@ -268,7 +271,7 @@
  <div class="modCols">
   <section class="modCurCol"><h3>Моды предмета</h3><div id="modCur" class="modCur"></div><small id="modLimit"></small></section>
   <section class="modAddCol"><h3>Добавить мод</h3>
-   <input id="modFind" placeholder="Поиск по тексту мода">
+   <input id="modFind" aria-label="Поиск по тексту мода" placeholder="Поиск по тексту мода">
    <div class="modFilter"><button data-f="all" class="on">Все</button><button data-f="Prefix">Префиксы</button><button data-f="Suffix">Суффиксы</button></div>
    <div id="modList" class="modList"></div>
   </section>
@@ -277,16 +280,16 @@
 <dialog id="pickDlg"><div class="pickwrap">
  <h2 id="slotName"></h2>
  <div class="row"><button id="modBtn" hidden>Моды предмета</button></div>
- <div class="row"><input id="find" placeholder="Поиск по названию (на английском)"><select id="pickFilter" aria-label="Тип"><option value="all">Все</option><option value="unique">Уникальные</option><option value="base">Базовые</option></select></div>
+ <div class="row"><input id="find" aria-label="Поиск по названию (на английском)" placeholder="Поиск по названию (на английском)"><select id="pickFilter" aria-label="Тип"><option value="all">Все</option><option value="unique">Уникальные</option><option value="base">Базовые</option></select></div>
  <div id="found" class="pickgrid"></div>
  <details><summary>Вставить предмет из игры (Ctrl+C)</summary>
-  <textarea id="paste" rows="4" placeholder="Текст предмета из игры"></textarea>
+  <textarea id="paste" rows="4" aria-label="Текст предмета из игры" placeholder="Текст предмета из игры"></textarea>
   <div class="row"><button id="usePaste">Вставить</button></div>
  </details>
  <div class="row"><button id="clear">Очистить слот</button><button id="close">Закрыть</button></div>
 </div></dialog>
 
-<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
+<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
 
 <script src="js/core.js"></script>
 <script src="js/builds.js"></script>

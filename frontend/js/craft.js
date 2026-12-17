@@ -19,14 +19,13 @@ function craftDbMap(){if(!craftDbMap.m||craftDbMap.n!==DB.length){craftDbMap.m=n
 // Bases: endgame first (highest drop level), then by name
 function sortedBases(){if(sortedBases.n!==BASES.length){sortedBases.list=[...BASES].sort((a,b)=>(b.dl||0)-(a.dl||0)||a.name.localeCompare(b.name));sortedBases.n=BASES.length}return sortedBases.list}
 function renderCraftBasesList(){const q=$("#cFind").value.trim().toLowerCase(),cl=$("#cClasses"),grid=$("#cBases");
- if(!cl.childElementCount){const all=el("button","Все","cchip");all.dataset.c="all";all.onclick=()=>{CCLS="all";renderCraftBasesList()};cl.append(all);
-  [...new Set(BASES.map(b=>b.cls))].sort().forEach(c=>{const x=el("button",c,"cchip");x.dataset.c=c;x.onclick=()=>{CCLS=c;renderCraftBasesList()};cl.append(x)})}
- [...cl.children].forEach(x=>x.classList.toggle("on",x.dataset.c===CCLS));
+ if(cl.options.length<2){[...new Set(BASES.map(b=>b.cls))].sort().forEach(c=>cl.append(new Option(c,c)));cl.onchange=()=>{CCLS=cl.value;renderCraftBasesList()}}
+ cl.value=CCLS;
  const dbm=craftDbMap();grid.textContent="";const seen=new Set();let shown=0;
  for(const b of sortedBases()){if(seen.has(b.name))continue;if(CCLS!=="all"&&b.cls!==CCLS)continue;if(q&&!b.name.toLowerCase().includes(q))continue;seen.add(b.name);
   if(++shown>200)break;
-  const c=el("div","","bcard"+(CBASE&&CBASE.name===b.name?" on":""));const d=dbm.get(b.name);
-  c.append(d&&d.img?pic(d.img):el("span","","gicon"),el("b",b.name),el("small",`${b.cls}${b.dl?" · ур. "+b.dl:""}`));
+  const c=el("button","","bcard"+(CBASE&&CBASE.name===b.name?" on":""));c.type="button";c.setAttribute("aria-pressed",String(!!(CBASE&&CBASE.name===b.name)));const d=dbm.get(b.name);
+  c.append(d&&d.img?pic(d.img):el("span","","gicon"),el("b",b.name),el("small",`${b.cls}${b.dl?", ур. "+b.dl:""}`));
   c.onclick=()=>{CBASE=b;TARGET=[];renderCraftSel();renderCraftBasesList();renderCraftMods()};grid.append(c)}
  if(!shown)grid.append(el("small","Ничего не найдено"))}
 function renderCraftSel(){const box=$("#cSel");box.textContent="";

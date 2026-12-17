@@ -51,8 +51,8 @@ function renderCover(b){const cls=TREE&&TREE.classes.find(c=>c.id===b.tree.cls);
  const img=$("#coverImg");img.hidden=!pn;img.style.transform="";img.src=pn?TREE_BASE+"centre/"+pn+".png":"";
  img.onload=()=>fitArt(img);if(img.complete&&img.naturalWidth)fitArt(img);
  $("#cTitle").textContent=b.name||"Билд";
- $("#cKick").textContent=`${SRC_RU[b.source]||"Билд"} · лига ${league()}`;
- $("#cBy").textContent=b.author?`от ${b.author}`:"автор не указан";
+ $("#cKick").textContent=`${SRC_RU[b.source]?"Из "+SRC_RU[b.source]:"Собран здесь"}, лига ${league()}`;
+ $("#cBy").textContent=b.author?`Автор: ${b.author}`:"";$("#cBy").hidden=!b.author;
  const meta=$("#cMeta");meta.textContent="";
  [cls?cls.name:"",ascName,b.level?`Уровень ${b.level}`:"",b.updated?`Обновлён ${new Date(b.updated*1000).toLocaleDateString("ru")}`:""].filter(Boolean).forEach(t=>meta.append(el("span",t,"coverTag")));
  if(safeUrl(b.link))meta.append(linkEl("Гайд",b.link,"coverTag"))}

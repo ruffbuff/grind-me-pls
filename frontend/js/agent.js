@@ -115,7 +115,7 @@ const HIST_MAX=40;
 async function loadChat(){try{const h=await DS.get("chat");if(Array.isArray(h)){history=h.slice(-HIST_MAX);
  history.forEach(m=>say(m.content,m.role==="user"?"me":""))}}catch(e){}}
 function saveChat(){history=history.slice(-HIST_MAX);DS.set("chat",history).catch(()=>{})}
-$("#newChat").onclick=()=>{if(busy)return;history=[];saveChat();$("#log").textContent="";say("Новый диалог. Спрашивайте!");usage={in:0,out:0};$("#usage").textContent=""};
+$("#newChat").onclick=()=>{if(busy)return;history=[];saveChat();$("#log").textContent="";say("Новый диалог.");usage={in:0,out:0};$("#usage").textContent=""};
 // What the model gets about the open build: the readable parts, not the raw stored JSON
 // (stage copies, full item texts and ids would cost tokens and say little)
 function buildContext(b){const c=TREE&&TREE.classes.find(x=>x.id===b.tree.cls);const a=c&&c.ascs.find(x=>x.id===b.tree.asc);

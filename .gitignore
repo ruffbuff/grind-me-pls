@@ -12,3 +12,4 @@ src-tauri/gen/
 frontend/item-assets/
 frontend/tooltip-assets/
 frontend/gem-assets/
+.unslop-anything/wiring.json

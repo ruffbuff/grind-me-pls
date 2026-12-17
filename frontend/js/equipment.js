@@ -5,18 +5,16 @@ const WEAPON_CLS=["One Hand Sword","Two Hand Sword","One Hand Axe","Two Hand Axe
 const OFF_CLS=["TowerShield","Targe","CrestShield","Buckler","Focus","Shield","Focii","Quiver"];
 const SLOT_CLS={"Helmet":["Helmet"],"Body Armour":["Body Armour"],"Gloves":["Gloves"],"Boots":["Boots"],"Amulet":["Amulet"],"Ring 1":["Ring"],"Ring 2":["Ring"],"Belt":["Belt"],"Weapon 1":WEAPON_CLS,"Weapon 2":WEAPON_CLS,"Offhand 1":OFF_CLS,"Offhand 2":OFF_CLS};
 const SRC_RU={bp:"Build Planner",pob:"Path of Building",json:"файл JSON"};
-// Разделы билда одной раскладкой для всех источников: строка источника и блоки с переходом в раздел
+// Build sections as one list: each row says what is there and opens its tab. The source sits in the cover kicker.
+const plural=(n,one,few,many)=>{const m=n%10,h=n%100;return `${n} ${m===1&&h!==11?one:m>=2&&m<=4&&(h<12||h>14)?few:many}`};
 function renderSumChips(b,items,lines,t){const box=$("#sumOut");box.textContent="";
- box.append(el("div","Источник: "+(SRC_RU[b.source]||"с нуля"),"srcLine"));
- const grid=el("div","","bgrid");
- const block=(title,val,sub,tab)=>{const c=el("div","","bblk");c.append(el("div",title,"bt"),el("div",val,"bv"));
-  if(sub)c.append(el("small",sub));const go=el("button","Открыть");go.onclick=()=>setTab(tab);c.append(go);grid.append(c)};
- block("Снаряжение",`${items}/${curSlots(b).length}`,"предметов","slots");
- block("Дерево",TREE?String(t?t.main:0):"—",!TREE?"дерево не загружено":(t?`основа ${t.base} · набор 1 ${t.set1} · набор 2 ${t.set2}${t.asc?" · асц. "+t.asc:""}`:"очков пассивок"),"tree");
- block("Камни",String(lines),"сетапов","gems");
- block("Заметки",b.notes?"есть":"нет","","notes");
- if(b.stages&&b.stages.length)block("Этапы",String(b.stages.length),"","stages");
- box.append(grid)}
+ const extra=Object.keys(b.items||{}).filter(k=>/^(Flask|Charm)/.test(k)&&b.items[k]).length;
+ const row=(title,val,tab)=>{const r=el("button","","sumRow");r.type="button";r.append(el("span",title,"sumT"),el("span",val,"sumV"));r.onclick=()=>setTab(tab);box.append(r)};
+ row("Снаряжение",`${items} из ${curSlots(b).length} слотов`+(extra?`, фласки и чармы: ${extra}`:""),"slots");
+ row("Дерево",!TREE?"дерево не загружено":t?`${plural(t.main,"очко","очка","очков")}: основа ${t.base}, набор I ${t.set1}, набор II ${t.set2}`+(t.asc?`; асцендант ${t.asc}`:""):"класс не выбран","tree");
+ row("Камни",lines?plural(lines,"сетап","сетапа","сетапов"):"пусто","gems");
+ if(b.stages&&b.stages.length)row("Прокачка",plural(b.stages.length,"этап","этапа","этапов"),"stages");
+ row("Заметки",b.notes?plural(b.notes.trim().split(/\n+/).length,"строка","строки","строк"):"пусто","notes")}
 // Фласки (5) и чармы (3): отдельные ряды под раскладкой; список выбора берётся из item-assets (локальные данные)
 const FLASK_SLOTS=[1,2].map(n=>`Flask ${n}`),CHARM_SLOTS=[1,2,3].map(n=>`Charm ${n}`);
 FLASK_SLOTS.forEach((x,i)=>{SLOT_RU[x]="Фласка "+(i+1);SLOT_CLS[x]=["Flask"]});CHARM_SLOTS.forEach((x,i)=>{SLOT_RU[x]="Чарм "+(i+1);SLOT_CLS[x]=["Charm"]});

@@ -39,7 +39,10 @@ async function prefetchImages(){if(!TAURI||!DB.length)return;
  console.info(`images prefetched: ${done}`)}
 const pic=src=>{const i=el("img");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();imgSrc(src).then(u=>{i.src=u});return i};
 const timeout=(p,ms=6000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("таймаут")),ms))]);
-const flash=t=>{$("#flash").textContent=t};
+const flash=t=>{clearTimeout(flash.t);$("#flash").textContent=t};
+// Removal without a confirm dialog: the action happens at once and the status line offers to take it back
+function undoFlash(text,restore){const f=$("#flash");flash(text);const b=el("button","Вернуть","undoBtn");
+ b.onclick=()=>{clearTimeout(flash.t);restore();flash("Возвращено")};f.append(" ",b);flash.t=setTimeout(()=>{if(b.isConnected)f.textContent=""},10000)}
 async function fetchJSON(n){const r=await fetch(DATA+n+".min.json");if(!r.ok)throw new Error(n+": HTTP "+r.status);return r.json()}
 async function getJSON(url,headers={}){const r=await fetch(url,{headers});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error?.message||("HTTP "+r.status));return d}
 

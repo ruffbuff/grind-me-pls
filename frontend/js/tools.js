@@ -65,6 +65,8 @@ $("#priceSrc").onchange=e=>{SET.priceSrc=e.target.value;saveSettings();showPrice
 function renderCompare(){const a=$("#cA"),b=$("#cB");const keepA=a.value,keepB=b.value;a.textContent="";b.textContent="";
  S.builds.forEach((x,i)=>{a.append(new Option(x.name,i));b.append(new Option(x.name,i))});
  a.value=keepA!==""&&S.builds[keepA]?keepA:S.cur;b.value=keepB!==""&&S.builds[keepB]?keepB:(S.builds.length>1?(S.cur===0?1:0):S.cur);
+ // A kept selection can end up on both sides once builds are added or removed: compare with another one
+ if(a.value===b.value&&S.builds.length>1)b.value=String(+a.value===0?1:0);
  const A=S.builds[a.value],Bd=S.builds[b.value],o=$("#cmpOut");o.textContent="";
  const tbl=el("div");const head=el("div","","cmpRow");head.append(el("b","Слот"),el("b",A.name),el("b",Bd.name));tbl.append(head);
  [...ALL_SLOTS,...FLASK_SLOTS,...CHARM_SLOTS].forEach(s=>{const x=A.items[s]?.name||"—",y=Bd.items[s]?.name||"—";if(x==="—"&&y==="—"&&!ALL_SLOTS.includes(s))return;const r=el("div","","cmpRow"+(x!==y?" diff":""));r.append(el("span",SLOT_RU[s]||s),el("span",x),el("span",y));tbl.append(r)});
@@ -79,6 +81,6 @@ function renderData(){const box=$("#dataList");box.textContent="";
  const row=(title,val,note)=>{const r=el("div","","");r.append(el("b",title),el("div",val),el("small",note||""));box.append(r)};
  const rep=MAN.repoe;let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}
  row("Справочные данные",rep?"загружены":"не загружены",rep?`Версия (Last-Modified): ${rep.version||"?"} · загружено ${new Date(rep.at).toLocaleString("ru")}`:"");
- row("Дерево пассивок (движок poe2-toolkit, данные GGG)",TREE?`${Object.keys(TREE.nodes).length} узлов`:"не загружено",TREE_VER?`Патч: ${TREE_VER.patch} · собрано ${new Date(TREE_VER.built).toLocaleString("ru")} · ассеты локально в frontend/tree-assets`:"Ассеты собираются: tools/tree-build");
+ row("Дерево пассивок (движок poe2-toolkit, данные GGG)",TREE?`${Object.keys(TREE.nodes).length} узлов`:"не загружено",TREE_VER?`Патч ${TREE_VER.patch}, собрано ${new Date(TREE_VER.built).toLocaleString("ru")}, ассеты локально в frontend/tree-assets`:"Ассеты собираются: tools/tree-build");
  row("Цены валют",pr?`${pr.lines.length} позиций, ${pr.src==="ggg"?"официальная биржа GGG":"poe.ninja"}`:"не загружены",pr?`Обновлено ${new Date(pr.at).toLocaleString("ru")}`:"Обновляются во вкладке «Инструменты»");}$("#dataCheck").onclick=()=>refreshData(false);
 $("#dataFull").onclick=()=>refreshData(true);
