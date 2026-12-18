@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/compact.css">
 <link rel="stylesheet" href="css/six.css">
-<link rel="stylesheet" href="css/workspace.css">
+<link rel="stylesheet" href="css/workspace.css"><link rel="stylesheet" href="css/profile.css">
 </head><body>
 
 <header class="top">
@@ -71,15 +71,17 @@
    <select id="group"><option value="own">Мои</option><option value="scratch">С нуля</option><option value="foreign">Чужие</option></select>
   </label>
  </details>
- <div class="card">
-     <h3>Состав билда</h3>
-     <div id="sumOut" class="sumList"></div><div id="bonusSummary"></div>
+ <div class="profileGrid">
+ <div class="profileMain">
+ <div class="card buildPanel">
+     <header><h3>Персонаж</h3><button id="realImport">Импорт из PoB</button></header>
+     <div id="sumOut" class="sumList"></div></div><div class="card buildPanel"><header><h3>Показатели</h3><div class="row"><button id="calcJump" class="primary">Расчёт PoB</button><button id="upgradeJump">Улучшения</button></div></header><div id="bonusSummary"></div></div></div><aside class="card buildPanel checkPanel"><header><h3>Проверка данных</h3></header><div id="diagnosis"></div><label for="gameFacts">Уточнения из игры</label><textarea id="gameFacts" rows="3" maxlength="4000" placeholder="Например, в игре 1 540 здоровья, основной навык Ice Nova 14-го уровня" aria-label="Уточнения из игры"></textarea><small>Сохраняются в билде и доступны агенту. На расчёт PoB не влияют.</small><button id="reviewBuild" class="primary">Разобрать с агентом ↗</button></aside></div><details class="card profileActions"><summary>Копирование, экспорт и удаление</summary>
      <div class="row">
-      <button id="calcJump" class="primary">Расчёт PoB</button><button id="upgradeJump">Улучшения</button><button id="dup">Дублировать</button>
+      <button id="dup">Дублировать</button>
       <button id="exp">Экспорт JSON</button><button id="bpExport">Экспорт в Build Planner</button>
       <span class="sp"></span><button id="delBuild" class="danger">Удалить билд</button>
      </div>
-    </div>
+    </details>
    </div>
 
    <div class="tab" id="tab-slots">
@@ -169,8 +171,8 @@
    <div class="card">
     <h2>Цены валют</h2>
     <small id="priceInfo"></small>
-    <div class="row"><label class="inl">Источник <select id="priceSrc"><option value="ggg">Официальная биржа GGG</option><option value="ninja">poe.ninja</option></select></label><button id="priceRefresh">Обновить цены</button></div>
-    <input id="priceQuery" placeholder="Поиск валюты" aria-label="Поиск валюты"><div id="priceBase" class="priceBase"></div>
+    <div class="priceFilters"><div class="row"><label class="inl">Источник <select id="priceSrc"><option value="ggg">Официальная биржа GGG</option><option value="ninja">poe.ninja</option></select></label><button id="priceRefresh">Обновить цены</button></div>
+    <input id="priceQuery" placeholder="Поиск валюты" aria-label="Поиск валюты"></div><div id="priceBase" class="priceBase"></div>
     <div id="priceTable"></div>
    </div>
    <div class="card">
@@ -263,7 +265,7 @@
      <button id="loadModels">Загрузить список моделей</button>
     </div>
     <small id="modelStatus"></small>
-    <small>В браузере ключ живёт только в памяти. В приложении его можно запомнить. Вход через локальный CLI пока не реализован (этап 8).</small>
+    <small>В браузере ключ живёт только в памяти. В приложении его можно запомнить. Для скриншотов выберите модель с поддержкой изображений.</small>
    </div>
   </section>
  </main>
@@ -286,9 +288,9 @@
     <small>Агент может запросить открытый билд через инструменты. При сравнении отправляются обе сводки.</small>
     <small id="usage"></small>
    </div>
-   <div class="composer">
+   <div id="shots" hidden></div><input hidden type="file" id="shotFiles" accept="image/png,image/jpeg,image/webp" multiple><div class="composer">
     <textarea id="q" rows="1" aria-label="Сообщение" placeholder="Спросите о чём угодно…"></textarea>
-    <div><button id="contextBtn" title="Контекст и сравнение"><span id="chatBuild"></span></button>
+    <div><button id="attachShot" title="Добавить скриншот или вставить Ctrl+V" aria-label="Добавить скриншот">Фото</button><button id="contextBtn" title="Контекст и сравнение"><span id="chatBuild"></span></button>
     <button id="send" class="primary" title="Отправить · Enter" aria-label="Отправить"></button></div>
    </div>
   </div>
@@ -321,7 +323,7 @@
 </div></dialog>
 
 <dialog id="passivesPanel"><div><div class="row"><input id="passiveQuery" type="search" placeholder="Название, свойство или ID узла" aria-label="Поиск узлов"><button id="closePassives">Закрыть</button></div><div id="passiveResults"></div></div></dialog>
-<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><textarea hidden id="guideText" rows="5" placeholder="Текст выбранного варианта гайда (по желанию)" aria-label="Текст гайда"></textarea><div id="plannerOptions" hidden><label>Профиль <select id="plannerProfile"></select></label><label>Камни <select id="plannerStep"></select></label></div><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
+<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><div class="steps"><strong>Персонаж из игры</strong><ol><li>В PoB 2 откройте Import/Export Build и выберите персонажа в Character Import.</li><li>Нажмите Passive Tree and Jewels, затем Items and Skills. Проверьте вещи на вкладке Items и активный набор.</li><li>Сохраните XML или скопируйте код экспорта. Импорт создаст отдельный билд.</li></ol><button id="pickXml">Открыть файл XML</button><input id="xmlFile" type="file" accept=".xml" hidden></div><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><textarea hidden id="guideText" rows="5" placeholder="Текст выбранного варианта гайда (по желанию)" aria-label="Текст гайда"></textarea><div id="plannerOptions" hidden><label>Профиль <select id="plannerProfile"></select></label><label>Камни <select id="plannerStep"></select></label></div><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
 
 <script src="js/core.js"></script>
 <script src="js/builds.js"></script>
@@ -350,5 +352,6 @@
 <script src="js/market.js"></script>
 <script src="js/workspace.js"></script>
 <script src="js/chat.js"></script>
+<script src="js/profile.js"></script>
 <script src="js/main.js"></script>
 </body></html>

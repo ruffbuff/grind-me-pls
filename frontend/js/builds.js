@@ -2,7 +2,7 @@
 function setView(v){S.view=v;$$(".view").forEach(x=>x.classList.toggle("on",x.id==="view-"+v));$$(".nv").forEach(x=>x.classList.toggle("on",x.dataset.view===v));
  if(v==="tools")renderTools();if(v==="craft")renderCraft();if(v==="data")renderData();if(v==="settings")renderSettings();save()}
 function setTab(t){S.tab=t;$$("#subnav button").forEach(x=>x.classList.toggle("on",x.dataset.tab===t));$$(".tab").forEach(x=>x.classList.toggle("on",x.id==="tab-"+t));
- if(t==="gems"){renderGems();renderCatalog()}if(t==="slots")renderSlots();if(t==="tree")renderTree({fit:true});save()}
+ if(t==="overview")renderOverview();if(t==="gems"){renderGems();renderCatalog()}if(t==="slots")renderSlots();if(t==="tree")renderTree({fit:true});save()}
 $$(".nv").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $$("#subnav button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $("#toggleSide").onclick=()=>$("#side").classList.toggle("on");
@@ -60,10 +60,10 @@ function renderOverview(){const b=B();
  $("#name").value=b.name||"";$("#link").value=b.link||"";$("#lvl").value=b.level||"";$("#group").value=b.group;
  const lines=(b.gems||"").split("\n").filter(l=>l.trim()).length,items=curSlots(b).filter(s=>b.items[s]||(b.slotHints||{})[s]).length;
  const t=countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws);
- renderSumChips(b,items,lines,t);renderBonuses(b);renderCover(b);
+ renderProfile(b);renderSumChips(b,items,lines,t);renderBonuses(b);renderCover(b);
  $("#delBuild").textContent=sureId===b.id?"Точно удалить?":"Удалить билд"}
 $("#name").oninput=e=>{B().name=e.target.value;$("#cTitle").textContent=B().name||"Билд";save();renderSide()};
-$("#lvl").oninput=e=>{B().level=+e.target.value||undefined;save();renderCover(B())};
+$("#lvl").oninput=e=>{B().level=+e.target.value||undefined;save();renderCover(B());renderProfile(B())};
 $("#link").oninput=e=>{B().link=e.target.value;save()};
 $("#group").onchange=e=>{B().group=e.target.value;save();renderSide()};
 $("#dup").onclick=()=>{const c=JSON.parse(JSON.stringify(B()));c.id=uid();c.name=(B().name||"Билд")+" (копия)";addBuild(c)};

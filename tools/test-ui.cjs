@@ -106,6 +106,13 @@ if(!desktop){
  await p.waitForFunction(()=>chatReady);
  await p.evaluate(async()=>{
   const check=(v,msg)=>{if(!v)throw Error(msg)};
+  const xml='<PathOfBuilding2><Build className="Witch" level="70"/><Items activeItemSet="2"><Item id="8"><![CDATA[Rarity: NORMAL\nDriftwood Wand]]></Item><ItemSet id="1"><Slot name="Helmet" itemId="7"/></ItemSet><ItemSet id="2" weaponSet="2"><Slot name="Weapon 1 Swap" itemId="8"/><Slot name="Boots" itemId="99"/></ItemSet></Items></PathOfBuilding2>';
+  const imported=await importPoB(xml,"own");
+  check(imported.wset===2&&imported.items["Weapon 2"].name==="Driftwood Wand","swap CDATA");
+  check(imported.importReport.unread[0]==="Boots"&&imported.importReport.otherSets===1,"report");
+  check(!(await importPoB("<PathOfBuilding2><Build/></PathOfBuilding2>","own")).importReport.stored,"missing inventory");
+  const legacy=await importPoB('<PathOfBuilding2><Build/><Items><Item id="1">Rarity: NORMAL\nIron Greaves</Item><Slot name="Boots" itemId="1"/></Items></PathOfBuilding2>',"own");
+  check(legacy.items.Boots.name==="Iron Greaves","legacy");
   const original=providers.claude;
   SET.provider="claude";SET.model="qa";KEY="mock";
   openChat(true);
@@ -124,6 +131,15 @@ if(!desktop){
   check(!busy&&draft.value==="Проверка"&&!thread.messages.length,"abort");
   switchThread(first);await chatSaving;await loadChat();
   check(thread.messages.length===2&&threads.some(t=>t.draft==="Проверка"),"restore");
+  const canvas=document.createElement("canvas");
+  await addScreens([await new Promise(r=>canvas.toBlob(r))]);
+  check(visionContent("openai","hi",attachments)[1].image_url.startsWith("data:image/jpeg"),"OpenAI image");
+  providers.claude=async messages=>{
+   check(messages.at(-1).content[1].source.media_type==="image/jpeg","Claude image");
+   return {text:"ok",usage:{in:2,out:1}};
+  };
+  fillDraft("скрин");await send();await chatSaving;
+  check(!attachments.length&&!JSON.stringify(await DS.get("chat")).includes("base64")&&thread.messages.at(-1).content==="ok","image privacy");
   providers.claude=original;openChat(false);
  });
  await p.reload();await p.waitForFunction(()=>chatReady&&$("#tClass").options.length>0);

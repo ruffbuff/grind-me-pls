@@ -9,7 +9,7 @@ const SRC_RU={maxroll:"Maxroll",guide:"Mobalytics (ссылка)",bp:"Build Plan
 const plural=(n,one,few,many)=>{const m=n%10,h=n%100;return `${n} ${m===1&&h!==11?one:m>=2&&m<=4&&(h<12||h>14)?few:many}`};
 function renderSumChips(b,items,lines,t){const box=$("#sumOut");box.textContent="";
  const extra=Object.keys(b.items||{}).filter(k=>/^(Flask|Charm)/.test(k)&&b.items[k]).length;
- const row=(title,val,tab)=>{const r=el("button","","sumRow");r.type="button";r.append(icon(tab),el("span",title,"sumT"),el("span",val,"sumV"));r.onclick=()=>setTab(tab);box.append(r)};
+ const row=(title,val,tab)=>{const r=el("button","","sumRow");r.type="button";r.append(icon(tab),el("span",title,"sumT"),el("span",val,"sumV"));r.onclick=()=>{GEM_VAR=-1;setTab(tab)};box.append(r)};
  row("Снаряжение",`${items} из ${curSlots(b).length} слотов`+(extra?`, фласки и чармы: ${extra}`:""),"slots");
  row("Дерево",!TREE?"дерево не загружено":t?`${plural(t.main,"очко","очка","очков")}: основа ${t.base}, набор I ${t.set1}, набор II ${t.set2}`+(t.asc?`; асцендант ${t.asc}`:""):"класс не выбран","tree");
  row("Камни",lines?plural(lines,"сетап","сетапа","сетапов"):"пусто","gems");
@@ -54,7 +54,7 @@ function renderWsetBar(b){const box=$("#wsetBar");if(!box)return;box.textContent
  const grp=el("div","","wsGrp");grp.append(el("span","Набор оружия:","wsLbl"));
  [1,2].forEach(n=>{const x=el("button",n===1?"I":"II","wsBtn"+(wsOf(b)===n?" on":""));x.title=`Набор ${n}: оружие и вторая рука`;
   x.onclick=()=>{b.wset=n;delete b.wsW;delete b.wsO;save();renderSlots();renderOverview()};grp.append(x)});box.append(grp)}
-function renderSlots(){const g=$("#slots");g.textContent="";const b=B();if(GEM_VAR>=(b.variants||[]).length)GEM_VAR=-1;stageSwitch($("#slotStage"),renderSlots);renderWsetBar(b);const RO=GEM_VAR>=0,HINTS=curHints();
+function renderSlots(){const g=$("#slots");g.textContent="";const b=B();if(GEM_VAR>=(b.variants||[]).length)GEM_VAR=-1;stageSwitch($("#slotStage"),renderSlots);renderWsetBar(b);const RO=GEM_VAR>=0&&b.source!=="pob",HINTS=curHints();
  const itemCount=Object.keys(b.items||{}).length,hints=Object.keys(b.slotHints||{}).length;
  $("#eqNote").textContent=itemCount?`В билде ${itemCount} предм. Нажмите на слот, чтобы заменить.`:(b.source==="bp"?`Файл Build Planner не содержит предметов. ${hints?"Подсказки из файла показаны в слотах.":""} Добавьте предметы вручную или вставьте из игры.`:"Предметов в билде нет. Выберите предмет в слоте или вставьте из игры.");
  curSlots(b).forEach(s=>{const it=RO?null:b.items[s];const found=it?dbItem(it):null;
@@ -74,7 +74,7 @@ function renderSlots(){const g=$("#slots");g.textContent="";const b=B();if(GEM_V
  $("#db").textContent="Уникальные предметы выделены цветом. Можно вставить предмет из игры."}
 let slot="";
 // Подробности слота при наведении: как в игре — название, тип, строки эффектов
-function showSlotTip(s,x,y){const it=GEM_VAR>=0?null:B().items[s],hint=curHints()[s];
+function showSlotTip(s,x,y){const it=GEM_VAR>=0&&B().source!=="pob"?null:B().items[s],hint=curHints()[s];
  if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
  const gt=it?.plannerStats?null:itemTip(it)||(!it?hintTip(s):baseTip(it));if(gt){TIP.textContent="";TIP.className="tip poe gtip";renderTT(TIP,gt);TIP.append(el("div",it?"Клик — заменить предмет":"Подсказка из файла билда. Клик — выбрать предмет","ts"));TIP.hidden=false;positionTip(x,y);return}
  TIP.textContent="";TIP.className="tip poe slottip";

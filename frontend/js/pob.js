@@ -16,10 +16,13 @@ async function pobCodeFrom(raw){const t=String(raw||"").trim();
  if(!TAURI)throw new Error("ссылки открываются только в десктопном приложении. Вставьте сам код PoB");
  return await invoke("fetch_pob",{link:t})}
 
-async function pobXml(code){let c=String(code).replace(/\s+/g,"").replace(/-/g,"+").replace(/_/g,"/");c+="=".repeat((4-c.length%4)%4);
+async function pobXml(code){if(String(code).trimStart().startsWith("<"))return parsePobDocument(code);let c=String(code).replace(/\s+/g,"").replace(/-/g,"+").replace(/_/g,"/");c+="=".repeat((4-c.length%4)%4);
  let bytes;try{bytes=Uint8Array.from(atob(c),ch=>ch.charCodeAt(0))}catch(e){throw new Error("это не код PoB (не base64)")}
  let xml;try{xml=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).text()}catch(e){throw new Error("код повреждён или обрезан")}
- const d=new DOMParser().parseFromString(xml,"text/xml");if(d.querySelector("parsererror")||!d.querySelector("Build"))throw new Error("внутри кода нет билда PoB");
+ return parsePobDocument(xml)}
+function parsePobDocument(xml){
+ if(/<!DOCTYPE/i.test(xml)||xml.length>16000000)throw Error("Неподдерживаемый XML");
+ const d=new DOMParser().parseFromString(xml,"text/xml");if(d.querySelector("parsererror")||!["PathOfBuilding2","PathOfBuilding"].includes(d.documentElement.nodeName)||!d.querySelector("Build"))throw new Error("внутри кода нет билда PoB");
  return d}
 
 const pobIds=s=>String(s||"").split(",").map(x=>x.trim()).filter(x=>/^\d+$/.test(x));
@@ -83,23 +86,29 @@ function pobItem(raw){const lines=String(raw||"").split("\n").map(s=>s.trim()).f
  if(corrupted)blocks.push("Corrupted");
  return{name,base,rarity:rar,ilvl,text:blocks.join("\n--------\n")}}
 
-function pobItems(d){const items={};const act=d.querySelector("Items")?.getAttribute("activeItemSet");
+function pobItems(d,report={}){const items={};const act=d.querySelector("Items")?.getAttribute("activeItemSet");
  const set=[...d.querySelectorAll("Items > ItemSet")].find(x=>x.getAttribute("id")===act)||d.querySelector("Items > ItemSet");
  const byId=new Map([...d.querySelectorAll("Items > Item")].map(x=>[x.getAttribute("id"),x]));
  // Older codes keep the slots straight under <Items>
- const slots=set?set.querySelectorAll(":scope > Slot"):d.querySelectorAll("Items > Slot");
- for(const sl of slots){const app=POB_SLOT_MAP[sl.getAttribute("name")];const id=sl.getAttribute("itemId");if(!app||!id||id==="0")continue;
-  const node=byId.get(id);if(!node)continue;
+ const slots=set?.children.length&&set.querySelector("Slot")?[...set.children].filter(x=>x.localName==="Slot"):d.querySelectorAll("Items > Slot");
+ const source=set?.hasAttribute("weaponSet")||set?.hasAttribute("useSecondWeaponSet")?set:d.querySelector("Items");
+ report.weapon=source?.getAttribute("weaponSet")==="2"||source?.getAttribute("useSecondWeaponSet")==="true"?2:1;
+ report.stored=byId.size;report.unread=[];report.assigned=0;
+ report.setId=set?.getAttribute("id");
+ report.sets=[...d.querySelectorAll("Items > ItemSet")].map(x=>({id:x.getAttribute("id"),title:x.getAttribute("title"),count:[...x.querySelectorAll("Slot")].filter(s=>+s.getAttribute("itemId")>0).length}));
+ report.otherSets=[...d.querySelectorAll("Items > ItemSet")].filter(x=>x!==set&&[...x.querySelectorAll("Slot")].some(s=>+s.getAttribute("itemId")>0)).length;
+ for(const sl of slots){const app=POB_SLOT_MAP[sl.getAttribute("name")];const id=sl.getAttribute("itemId");if(!id||id==="0")continue;report.assigned++;if(!app){report.unread.push(sl.getAttribute("name"));continue}
+  const node=byId.get(id);if(!node){report.unread.push(app);continue}
   // Item text: the element's own text without the <ModRange> children
-  const raw=[...node.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("\n");
-  const it=pobItem(raw);if(it)items[app]={name:it.name,text:it.text,ilvl:it.ilvl,rarity:it.rarity}}
+  const raw=[...node.childNodes].filter(n=>n.nodeType===3||n.nodeType===4).map(n=>n.textContent).join("\n");
+  const it=pobItem(raw);if(!it)report.unread.push(app);if(it)items[app]={name:it.name,text:it.text,ilvl:it.ilvl,rarity:it.rarity}}
  return items}
 
 async function importPoB(raw,group){const d=await pobXml(await pobCodeFrom(raw));const h=d.querySelector("Build");
  const cn=h.getAttribute("className")||"",an=h.getAttribute("ascendClassName")||"",lvl=+h.getAttribute("level")||0;
  const b=blank([an&&an!=="None"?an:cn,lvl?"ур. "+lvl:""].filter(Boolean).join(", ")||"Импорт PoB",group);b.source="pob";b.pobXml=new XMLSerializer().serializeToString(d);
  if(lvl)b.level=lvl;
- b.gems=pobGems(d);b.items=pobItems(d);
+ b.gems=pobGems(d);b.importReport={};b.items=pobItems(d,b.importReport);b.wset=b.importReport.weapon;
  const notes=d.querySelector("Notes");if(notes&&notes.textContent.trim())b.notes=pobPlain(notes.textContent).trim();
  const tree=d.querySelector("Tree"),specs=[...d.querySelectorAll("Tree > Spec")];
  const activeIdx=Math.max(0,Math.min(specs.length-1,(+(tree&&tree.getAttribute("activeSpec"))||1)-1));

@@ -1,5 +1,6 @@
 // Local threads keep text and source links. Only the last 20 pairs are sent to the model.
 const newThread=()=>({id:uid(),messages:[],draft:""});
+let attachments=[],readingShots=false;
 let thread=newThread(),threads=[thread],chatSaving=Promise.resolve(),chatReady=false;
 const agentPanel=$("#agent"),chatLog=$("#log"),draft=$("#q");
 function updateChatHeader(){
@@ -9,7 +10,7 @@ function updateChatHeader(){
 }
 function resizeDraft(){
  draft.style.height="auto";draft.style.height=Math.min(155,Math.max(32,draft.scrollHeight))+"px";
- $("#send").disabled=!busy&&!draft.value.trim();updateChatHeader();
+ $("#send").disabled=!busy&&(!draft.value.trim()&&!attachments.length||readingShots);updateChatHeader();
 }
 function openChat(on){
  agentPanel.classList.toggle("on",on);$("#toggleAgent").setAttribute("aria-expanded",String(on));
@@ -111,12 +112,12 @@ async function loadChat(){
 }
 function switchThread(t){
  if(busy)return;
- thread.draft=draft.value;thread=t;$("#threadList").hidden=true;
+ thread.draft=draft.value;if(thread!==t){attachments=[];drawShots()}thread=t;$("#threadList").hidden=true;
  $("#compareGuide").value="";$("#attachBuild").checked=false;drawThread();saveChat();draft.focus();
 }
 $("#newChat").onclick=()=>{
  if(busy)return;
- if(thread.messages.length||draft.value){const t=newThread();threads.unshift(t);switchThread(t)}
+ if(thread.messages.length||draft.value||attachments.length){const t=newThread();threads.unshift(t);switchThread(t)}
  else switchThread(thread);
 };
 $("#threads").onclick=()=>{
@@ -137,30 +138,33 @@ $("#threads").onclick=()=>{
  }
 };
 function sending(on){
- busy=on;$("#newChat").disabled=$("#threads").disabled=on;$("#send").replaceChildren(icon(on?"stop":"up"));
+ busy=on;$("#attachShot").disabled=on;$("#newChat").disabled=$("#threads").disabled=on;$("#send").replaceChildren(icon(on?"stop":"up"));
  $("#send").title=on?"Остановить":"Отправить · Enter";$("#send").setAttribute("aria-label",$("#send").title);
  resizeDraft();
 }
 const activity={calculate_pob:"Считаю в PoB",optimizer_results:"Сравниваю пути",get_prices:"Проверяю биржу",build_summary:"Читаю билд",calc_dps:"Считаю DPS",calc_craft:"Считаю вероятность"};
 async function send(){
- const q=draft.value.trim();if(!q||busy||!chatReady)return;
+ const q=draft.value.trim()||(attachments.length?"Разбери снимок, перечисли видимые данные и уточни, чего не хватает для проверки.":"");if(!q||busy||!chatReady||readingShots)return;
  if(!KEY||!SET.model){saveChat();openChat(false);setView("settings");flash("Выберите модель и укажите ключ. Черновик сохранён.");return}
  const b=B(),stamp=JSON.stringify(b),activeLeague=league(),target=S.builds.find(x=>x!==b&&x.id===$("#compareGuide").value);
  const content=target?comparisonPrompt(q,b,target):$("#attachBuild").checked||BUILD_RE.test(q)?q+"\n\n[Данные билда пользователя, JSON]\n"+JSON.stringify(buildContext(b)):q;
  const messages=thread.messages.slice(-40).map(({role,content})=>({role,content}));
- messages.push({role:"user",content});
+ const photos=attachments.slice();
+ messages.push({role:"user",content:visionContent(SET.provider,content,photos)});
  chatRequest=new AbortController();calculationTrace=[];sending(true);
  $("#threadList").hidden=$("#chatOptions").hidden=true;$(".intro")?.remove();
- say(q,"me");fillDraft("");const wait=el("div","Думаю…","thinking");chatLog.append(wait);scrollChat();
+ const shown=photos.length?q+"\n[Снимков: "+photos.length+" · для повтора прикрепите заново]":q;
+ say(shown,"me");fillDraft("");const wait=el("div","Думаю…","thinking");chatLog.append(wait);scrollChat();
  try{
   const r=await providers[SET.provider](messages,KEY,SET.model,n=>{wait.textContent=(activity[n]||"Проверяю данные")+"…"});
   chatRequest.signal.throwIfAborted();
   const follow=$("#latest").hidden;wait.remove();
-  const answer=say(r.text||"Ответ пуст. Повторите запрос.","",r.links,q);
+  const answer=say(r.text||"Ответ пуст. Повторите запрос.","",r.links,photos.length?null:q);
   if(stamp!==JSON.stringify(B())||activeLeague!==league())answer.prepend(el("p","Билд или лига изменились во время ответа. Перепроверьте расчёт.","staleCalc"));
   showCalculationTrace(answer,calculationTrace);
   usage.in+=r.usage.in;usage.out+=r.usage.out;$("#usage").textContent="Токены за сеанс · "+usage.in+" вход / "+usage.out+" выход";
-  if(r.text){thread.messages.push({role:"user",content:q},{role:"assistant",content:r.text,links:r.links||[]});saveChat()}
+  if(!r.text&&!draft.value)fillDraft(q);
+  if(r.text){attachments=[];drawShots();thread.messages.push({role:"user",content:shown},{role:"assistant",content:r.text,links:r.links||[]});saveChat()}
   if(follow)chatLog.scrollTop=Math.min(answer.offsetTop-chatLog.offsetTop,chatLog.scrollHeight);
  }catch(e){
   wait.textContent=chatRequest.signal.aborted?"Ответ остановлен":"Ошибка запроса · "+String(e.message||e);
