@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/compact.css">
 <link rel="stylesheet" href="css/six.css">
-<link rel="stylesheet" href="css/workspace.css"><link rel="stylesheet" href="css/profile.css">
+<link rel="stylesheet" href="css/workspace.css"><link rel="stylesheet" href="css/profile.css"><link rel="stylesheet" href="css/studio.css">
 </head><body>
 
 <header class="top">
@@ -105,10 +105,10 @@
 
    <div class="tab" id="tab-gems">
     <div class="card">
-     <div class="catalog"><div class="row"><h2>Каталог камней</h2><small id="gemCount"></small></div>
+     <div class="catalog" id="gemPicker" popover="auto"><div class="row"><h2>Каталог камней</h2><small id="gemCount"></small></div>
      <input id="gsearch" aria-label="Поиск камня (название на английском)" placeholder="Название или тег"><div class="row"><select id="gemKind" aria-label="Тип камня"><option value="">Все типы</option><option value="active">Умения</option><option value="support">Поддержки</option><option value="spirit">Дух</option></select><select id="gemTag" aria-label="Тег"><option value="">Все теги</option></select></div>
      <select id="gemTarget" aria-label="Куда добавить поддержку"></select>
-     <div id="gfound"></div></div><div class="setups"><h2>Связки камней</h2>
+     <div id="gfound"></div></div><div class="setups"><header class="studioHead"><h2>Связки камней</h2><button class="primary" id="gemToggle" popovertarget="gemPicker">＋ Добавить камень ⌄</button></header>
      <div class="gview" id="gview"></div>
      <details><summary>Редактировать текстом</summary><textarea id="gems" rows="6" aria-label="Один сетап на строку" placeholder="Один сетап на строку: умение + поддержки"></textarea></details></div>
     </div>
@@ -191,19 +191,17 @@
   <!-- Данные: источники и актуальность -->
     <section class="view" id="view-craft">
   <div class="card">
-   <h2>Крафт</h2>
-   <small>Пул модов точный: по тегам основы и уровню предмета. Шансы приблизительные, настоящие веса модов PoE2 GGG держит на сервере.</small>
+   <h2>Крафт</h2><button class="primary" id="baseToggle" popovertarget="basePicker">Выбрать базу ⌄</button><div id="cSel" class="cSel"></div>
   </div>
   <div class="craftWrap">
-   <div class="card cBasesCard">
+   <div class="card cBasesCard" id="basePicker" popover="auto">
     <h3>База предмета</h3>
     <input id="cFind" aria-label="Поиск базы" placeholder="Поиск базы">
     <label class="inl">Тип <select id="cClasses"><option value="all">Все</option></select></label>
     <div class="bcGrid" id="cBases"></div>
    </div>
    <div class="card cModsCard">
-    <h3>Модификаторы</h3>
-    <div id="cSel" class="cSel"></div>
+    <div class="studioHead"><h3>Модификаторы</h3><div id="affixTabs"><button class="on" data-pool="prefix">Префиксы</button><button data-pool="suffix">Суффиксы</button></div></div>
     <div class="cFilterRow"><input id="cFilter" aria-label="Фильтр по тексту мода" placeholder="Фильтр по тексту мода"></div>
     <div class="cCols">
      <div><h4>Префиксы</h4><div class="modlist" id="cPre"></div></div>
@@ -211,8 +209,8 @@
     </div>
    </div>
    <div class="card cTargetCard">
-    <h3>Выбранные моды</h3>
-    <div class="row"><label>Попыток (N)<input id="cN" type="number" min="1" value="10"></label></div>
+    <div class="studioHead"><h3>Результат крафта</h3><button id="wideResult" aria-pressed="false">Развернуть</button><button id="clearTarget">Сбросить</button></div><div id="craftPreview"></div>
+    <div class="row"><label>Попыток<input id="cN" type="number" min="1" value="10"></label></div>
     <div id="cTarget" class="cTargetList"></div>
     <small id="cOdds"></small>
    </div>
@@ -353,5 +351,6 @@
 <script src="js/workspace.js"></script>
 <script src="js/chat.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/studio.js"></script><script src="js/build-draft.js"></script>
 <script src="js/main.js"></script>
 </body></html>

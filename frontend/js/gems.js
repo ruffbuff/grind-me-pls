@@ -23,7 +23,7 @@ function renderGems(){const g=$("#gview");g.textContent="";
  target.replaceChildren(new Option("Поддержка → последняя связка",""));
  lines.forEach((v,i)=>target.add(new Option((i+1)+" · "+v.split("+")[0],i)));if(old&&lines[old])target.value=old;
  const ro=GEM_VAR>=0;$("#gems").readOnly=ro;if($("#gems").value!==gemSrc())$("#gems").value=gemSrc()||"";
- if(!lines.length){g.append(el("small","Выберите умение в каталоге, затем добавьте к нему камни поддержки."));return}
+ if(!lines.length){g.append(el("small","Нажмите «Добавить камень» и выберите умение. Поддержки можно добавлять прямо из его карточки."));return}
  const top=el("div","","gtop");top.append(el("b",`Сетапов: ${lines.length}`));
  if(B().source)top.append(el("span","Источник: "+(SRC_RU[B().source]||""),"tag"));
  g.append(top);
@@ -44,10 +44,25 @@ function renderGems(){const g=$("#gview");g.textContent="";
   m.append(mt);card.append(m);gemHover(m,main);
   if(parts.length>1){card.append(el("div","Поддержки","glabel"));
    const tiles=el("div","","gtiles");
-   parts.slice(1).forEach(n=>{const sg=knownGem(n.toLowerCase());const t=el("div","","gtile"+(sg?"":" gmiss"));
+   parts.slice(1).forEach((n,j)=>{const sg=knownGem(n.toLowerCase());const t=el("div","","gtile"+(sg?"":" gmiss"));
     t.append(sg?pic(sg.icon):el("span","","gicon"));const nm=el("span",n,"gtname");nm.title=n+(sg?"":" (нет в базе)");t.append(nm);
+    if(!ro){
+     const del=el("button","×","removeSupport");del.title="Убрать "+n;del.setAttribute("aria-label",del.title);
+     del.onclick=()=>{
+      const b=B(),before=b.gems,copy=lines.slice();
+      copy[idx]=parts.filter((_,k)=>k!==j+1).join(" + ");
+      const apply=value=>{b.gems=value;save();if(B()===b){renderGems();renderOverview()}};
+      hideTip();apply(copy.join("\n"));undoFlash("Камень убран",()=>apply(before));
+     };
+     t.append(del);
+    }
     gemHover(t,n);tiles.append(t)});
    card.append(tiles)}
+  if(!ro){
+   const add=el("button","＋ Поддержка","linkSupport");
+   add.onclick=()=>{$("#gemTarget").value=String(idx);$("#gemKind").value="support";$("#gemTag").value="";$("#gsearch").value="";$("#gemPicker").showPopover()};
+   card.append(add);
+  }
   g.append(card)})}
 function addGem(name,toLast){if(GEM_VAR>=0)return flash("Чтобы добавить камень, выберите «Текущий билд»");const t=$("#gems");let lines=t.value.split("\n");
  if(toLast&&lines.some(l=>l.trim())){let i=$("#gemTarget").value!==""?+$("#gemTarget").value:lines.length-1;while(i>0&&!lines[i].trim())i--;lines[i]=lines[i].trim()+" + "+name}
@@ -100,7 +115,7 @@ function renderCatalog(){
    row.append(g.icon?pic(g.icon):el("span","","gicon"));
    const label=el("span");label.append(el("b",g.name),el("small",[GEM_TYPE[g.kind]||g.kind,...g.tags.slice(0,3)].filter(Boolean).join(" · ")));
    row.append(label,el("span",support?"+ в связку":"+ связка","gemAction"));
-   row.onclick=()=>{if(support&&!gemLines().length)return flash("Сначала выберите активное умение");addGem(g.name,support);hideTip()};
+   row.onclick=()=>{if(support&&!gemLines().length)return flash("Сначала выберите активное умение");addGem(g.name,support);hideTip();$("#gemPicker").hidePopover()};
    gemHover(row,g.name);f.append(row);
   }
   index+=60;

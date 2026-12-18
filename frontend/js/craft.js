@@ -26,10 +26,10 @@ function renderCraftBasesList(){const q=$("#cFind").value.trim().toLowerCase(),c
   shown++;
   const c=el("button","","bcard"+(CBASE&&CBASE.name===b.name?" on":""));c.type="button";c.setAttribute("aria-pressed",String(!!(CBASE&&CBASE.name===b.name)));const d=dbm.get(b.name);
   c.append(d&&d.img?pic(d.img):el("span","","gicon"),el("b",b.name),el("small",`${b.cls}${b.dl?", ур. "+b.dl:""}`));
-  c.onclick=()=>{CBASE=b;TARGET=[];renderCraftSel();renderCraftBasesList();renderCraftMods()};grid.append(c)}
+  c.onclick=()=>{if(CBASE?.name!==b.name)TARGET=[];CBASE=b;$("#basePicker").hidePopover();$("#baseToggle").textContent="Сменить базу ⌄";$("#cFilter").value="";renderCraftSel();renderCraftBasesList();renderCraftMods()};grid.append(c)}
  if(!shown)grid.append(el("small","Ничего не найдено"))}
 function renderCraftSel(){const box=$("#cSel");box.textContent="";
- if(!CBASE){box.append(el("small","Выберите базу слева. Пулы модов считаются по её тегам и уровню предмета."));return}
+ if(!CBASE){box.append(el("small","Выберите предмет, чтобы открыть доступные модификаторы."));return}
  const d=craftDbMap().get(CBASE.name);
  const head=el("div","","cSelHead");head.append(d&&d.img?pic(d.img):el("span","","gicon"));
  const t=el("div","","cSelText");t.append(el("b",CBASE.name),el("small",`${CBASE.cls} · теги: ${(CBASE.tags||[]).filter(t=>!/^(not_for_sale|demigods|default)$/.test(t)).slice(0,6).join(", ")||"нет"}`));head.append(t);
@@ -37,29 +37,29 @@ function renderCraftSel(){const box=$("#cSel");box.textContent="";
  inp.oninput=()=>{CILVL=Math.max(1,Math.min(100,+inp.value||1));renderCraftMods()};lv.append(inp);
  box.append(head,lv)}
 function renderCraftMods(){const pre=$("#cPre"),suf=$("#cSuf"),f=($("#cFilter").value||"").trim().toLowerCase();pre.textContent="";suf.textContent="";
- if(!CBASE){renderTarget();return}
+ if(!CBASE){for(const list of [pre,suf])list.append(el("small","Сначала выберите базу предмета."));renderTarget();return}
  const all={prefix:craftFamilies(CBASE,CILVL,"prefix"),suffix:craftFamilies(CBASE,CILVL,"suffix")};
  const fill=(box,gen)=>{const rows=all[gen].filter(x=>!f||x.tiers.some(m=>(m.text||"").toLowerCase().includes(f)||(m.name||"").toLowerCase().includes(f)));
   box.append(el("small",`${all[gen].length} семейств доступно`));
   if(!rows.length){box.append(el("small","Нет модов для этого уровня и класса"));return}
-  rows.forEach(fam=>{const on=TARGET.some(t=>t.grp===fam.grp&&t.gen===gen);const r=el("div","","modrow"+(on?" on":""));
+  rows.forEach(fam=>{const on=TARGET.some(t=>t.grp===fam.grp&&t.gen===gen);const r=el("button","","modrow"+(on?" on":""));
    const tiers=fam.tiers.map((m,i)=>`T${i+1}: ${m.text} (ур. ${m.rl})${m.rl>CILVL?" — недоступен":""}`).join("\n");r.title=tiers;
    const body=el("div","","mrBody");body.append(el("span",fam.top.text||fam.top.name),el("small",`лучший тир T${fam.tiers.indexOf(fam.top)+1} из ${fam.total} · ур. ${fam.top.rl}`));
    const bar=el("div","","mrBar");const fillBar=el("i");fillBar.style.width=(fam.avail.length/fam.total*100).toFixed(0)+"%";bar.title="Доступно тиров на этом уровне";bar.append(fillBar);
    r.append(body,bar,el("b",`${fam.avail.length}/${fam.total}`));
-   r.onclick=()=>{const i=TARGET.findIndex(t=>t.grp===fam.grp&&t.gen===gen);if(i>=0)TARGET.splice(i,1);else TARGET.push({grp:fam.grp,gen,text:fam.top.text||fam.top.name});renderCraftMods()};
+   r.onclick=()=>{const i=TARGET.findIndex(t=>t.grp===fam.grp&&t.gen===gen);if(i>=0)TARGET.splice(i,1);else if(TARGET.filter(t=>t.gen===gen).length>=3)return flash("Уже выбрано три свойства этого типа");else TARGET.push({grp:fam.grp,gen,text:fam.top.text||fam.top.name});renderCraftMods()};
    box.append(r)})};
  fill(pre,"prefix");fill(suf,"suffix");renderTarget(all)}
 function renderCraft(){renderCraftBasesList();renderCraftSel();renderCraftMods()}
 // Target: a rough estimate only. One added mod of a kind lands on a given family with ~1/N, N = families of that kind.
 function renderTarget(all){const box=$("#cTarget"),out=$("#cOdds");box.textContent="";
- if(!TARGET.length){box.append(el("small","Отметьте семейства модов в списках: здесь появится оценка числа попыток."));out.textContent="";return}
+ renderCraftPreview();if(!TARGET.length){box.append(el("small","Выберите модификатор. Здесь появятся его доступный тир и оценка шанса за указанное число попыток."));out.textContent="";return}
  all=all||(CBASE?{prefix:craftFamilies(CBASE,CILVL,"prefix"),suffix:craftFamilies(CBASE,CILVL,"suffix")}:{prefix:[],suffix:[]});
- const N=Math.max(1,Math.floor(+$("#cN").value||1));
+ const N=Math.min(1000000,Math.max(1,Math.floor(+$("#cN").value||1)));
  TARGET.forEach((t,i)=>{const pool=all[t.gen]||[],family=pool.find(f=>f.grp===t.grp),n=pool.length,p=n?1/n:0;const r=el("div","","trow");
-  if(!family)r.append(el("span",t.text),el("small","Недоступно на этом уровне предмета"));else r.append(el("span",`${t.gen==="prefix"?"Префикс":"Суффикс"} · ${family.top.text||family.top.name}`),el("small",`≈ 1 из ${n||"?"} за мод`),el("small",`за ${N} попыток ≈ ${((1-(1-p)**N)*100).toFixed(0)}%`));
+  if(!family)r.append(el("span",t.text),el("small","Недоступно на этом уровне предмета"));else r.append(el("span",`${t.gen==="prefix"?"Префикс":"Суффикс"} · T${family.tiers.indexOf(family.top)+1} · ${family.top.text||family.top.name}`),el("small",`≈ 1 из ${n||"?"} за мод`),el("small",`за ${N} попыток ≈ ${formatCraftChance(p,N)}`));
   const x=el("button","Убрать");x.onclick=()=>{TARGET.splice(i,1);renderCraftMods()};r.append(x);box.append(r)});
- out.textContent="Это грубая оценка: настоящие веса модов в PoE2 скрыты (в данных игры их нет), здесь все семейства считаются равными. На деле частые моды (жизнь, сопротивления) выпадают чаще, редкие и высокие тиры — реже."}
+ out.textContent="Оценка для каждого семейства отдельно при равных весах. Реальные веса неизвестны. Шанс нужного тира и совместного выпадения здесь не учитывается."}
 $("#cFind").oninput=renderCraftBasesList;$("#cFilter").oninput=renderCraftMods;$("#cN").oninput=()=>renderTarget();
 
 // ---------- Разбор предмета из игры (Ctrl+C) ----------

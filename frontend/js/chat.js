@@ -80,7 +80,7 @@ function say(text,cls="",links=[],question=""){
 }
 function welcome(){
  const intro=el("div","","intro");intro.append(icon("star"),el("h2","Что разберём?"),el("p","Можно спросить о билде, обсудить идею или начать другую тему."));
- for(const [label,prompt] of [["Разобрать билд","Посмотри мой билд. Что стоит улучшить в первую очередь и почему?"],["Подобрать пассивы","Предложи варианты для следующих трёх очков. Что даст каждый вариант?"],["Разобраться в механике","Помоги разобраться, как работает "]]){
+ for(const [label,prompt] of [["Собрать новый билд","Собери полный новый билд с нуля для "],["Разобрать билд","Посмотри мой билд. Что стоит улучшить в первую очередь и почему?"],["Подобрать пассивы","Предложи варианты для следующих трёх очков. Что даст каждый вариант?"],["Разобраться в механике","Помоги разобраться, как работает "]]){
   const b=el("button",label);b.onclick=()=>fillDraft(prompt);intro.append(b);
  }
  chatLog.append(intro);
@@ -91,7 +91,8 @@ function drawThread(){
  let last="";
  for(const m of thread.messages){
   if(m.role==="user")last=m.content;
-  say(m.content,m.role==="user"?"me":"",m.links||[],last);
+  const message=say(m.content,m.role==="user"?"me":"",m.links||[],last);
+  if(m.buildDraft)showDraft(message,m.buildDraft);
  }
  draft.value=thread.draft||"";resizeDraft();scrollChat();
 }
@@ -142,7 +143,7 @@ function sending(on){
  $("#send").title=on?"Остановить":"Отправить · Enter";$("#send").setAttribute("aria-label",$("#send").title);
  resizeDraft();
 }
-const activity={calculate_pob:"Считаю в PoB",optimizer_results:"Сравниваю пути",get_prices:"Проверяю биржу",build_summary:"Читаю билд",calc_dps:"Считаю DPS",calc_craft:"Считаю вероятность"};
+const activity={compose_build:"Собираю билд и проверяю в PoB",calculate_pob:"Считаю в PoB",optimizer_results:"Сравниваю пути",get_prices:"Проверяю биржу",build_summary:"Читаю билд",calc_dps:"Считаю DPS",calc_craft:"Считаю вероятность"};
 async function send(){
  const q=draft.value.trim()||(attachments.length?"Разбери снимок, перечисли видимые данные и уточни, чего не хватает для проверки.":"");if(!q||busy||!chatReady||readingShots)return;
  if(!KEY||!SET.model){saveChat();openChat(false);setView("settings");flash("Выберите модель и укажите ключ. Черновик сохранён.");return}
@@ -161,10 +162,10 @@ async function send(){
   const follow=$("#latest").hidden;wait.remove();
   const answer=say(r.text||"Ответ пуст. Повторите запрос.","",r.links,photos.length?null:q);
   if(stamp!==JSON.stringify(B())||activeLeague!==league())answer.prepend(el("p","Билд или лига изменились во время ответа. Перепроверьте расчёт.","staleCalc"));
-  showCalculationTrace(answer,calculationTrace);
+  showCalculationTrace(answer,calculationTrace);if(calculationTrace.draft)showDraft(answer,calculationTrace.draft);
   usage.in+=r.usage.in;usage.out+=r.usage.out;$("#usage").textContent="Токены за сеанс · "+usage.in+" вход / "+usage.out+" выход";
   if(!r.text&&!draft.value)fillDraft(q);
-  if(r.text){attachments=[];drawShots();thread.messages.push({role:"user",content:shown},{role:"assistant",content:r.text,links:r.links||[]});saveChat()}
+  if(r.text){attachments=[];drawShots();thread.messages.push({role:"user",content:shown},{role:"assistant",content:r.text,links:r.links||[],buildDraft:calculationTrace.draft});saveChat()}
   if(follow)chatLog.scrollTop=Math.min(answer.offsetTop-chatLog.offsetTop,chatLog.scrollHeight);
  }catch(e){
   wait.textContent=chatRequest.signal.aborted?"Ответ остановлен":"Ошибка запроса · "+String(e.message||e);
