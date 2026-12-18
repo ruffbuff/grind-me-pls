@@ -75,16 +75,23 @@ function renderStages(){const box=$("#stages");box.textContent="";
   r.append(lv,tx,x);box.append(r)})}
 $("#addStage").onclick=()=>{B().stages.push({lvl:"",text:""});save();renderStages()};
 function knownGem(key){const g=GEMMAP.get(key);if(g)return g;const local=Object.values(GEMDATA?.gems||{}).find(x=>x.name?.toLowerCase()===key);return local&&{t:local.kind,icon:local.icon?IMG+local.icon+"?format=png":""}}
+let gemIndex;
 function renderCatalog(){
  const q=$("#gsearch").value.trim().toLowerCase(),kind=$("#gemKind").value,tags=$("#gemTag"),f=$("#gfound");
+ if(!gemIndex||gemIndex.source!==GEMS||gemIndex.data!==GEMDATA){
  const pool=new Map(GEMS.map(g=>[g.name.toLowerCase(),{...g,kind:g.t,tags:[]}]));
  for(const [id,g] of Object.entries(GEMDATA?.gems||{})){
   if(!g.name)continue;
   const k=g.name.toLowerCase(),entry=pool.get(k);
   pool.set(k,{...entry,name:g.name,seg:id,kind:g.kind,tags:g.tags||[],icon:entry?.icon||(g.icon?IMG+g.icon+"?format=png":"")});
  }
+ const sorted=[...pool.values()].sort((a,b)=>a.name.localeCompare(b.name));
+ for(const g of sorted)g.search=[g.name,...g.tags].join(" ").toLowerCase();
+ gemIndex={source:GEMS,data:GEMDATA,pool,sorted};
+ }
+ const {pool,sorted}=gemIndex;
  if(tags.options.length===1&&GEMDATA)for(const t of [...new Set([...pool.values()].flatMap(x=>x.tags))].sort())tags.add(new Option(t,t));
- const list=[...pool.values()].filter(g=>(!kind||kind===g.kind)&&(!tags.value||g.tags.includes(tags.value))&&(!q||[g.name,...g.tags].join(" ").toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+ const list=sorted.filter(g=>(!kind||kind===g.kind)&&(!tags.value||g.tags.includes(tags.value))&&(!q||g.search.includes(q)));
  f.replaceChildren();f.scrollTop=0;$("#gemCount").textContent=list.length+" из "+pool.size;
  let index=0;
  function more(){

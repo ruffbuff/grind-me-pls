@@ -9,7 +9,7 @@ const SRC_RU={maxroll:"Maxroll",guide:"Mobalytics (ссылка)",bp:"Build Plan
 const plural=(n,one,few,many)=>{const m=n%10,h=n%100;return `${n} ${m===1&&h!==11?one:m>=2&&m<=4&&(h<12||h>14)?few:many}`};
 function renderSumChips(b,items,lines,t){const box=$("#sumOut");box.textContent="";
  const extra=Object.keys(b.items||{}).filter(k=>/^(Flask|Charm)/.test(k)&&b.items[k]).length;
- const row=(title,val,tab)=>{const r=el("button","","sumRow");r.type="button";r.append(el("span",title,"sumT"),el("span",val,"sumV"));r.onclick=()=>setTab(tab);box.append(r)};
+ const row=(title,val,tab)=>{const r=el("button","","sumRow");r.type="button";r.append(icon(tab),el("span",title,"sumT"),el("span",val,"sumV"));r.onclick=()=>setTab(tab);box.append(r)};
  row("Снаряжение",`${items} из ${curSlots(b).length} слотов`+(extra?`, фласки и чармы: ${extra}`:""),"slots");
  row("Дерево",!TREE?"дерево не загружено":t?`${plural(t.main,"очко","очка","очков")}: основа ${t.base}, набор I ${t.set1}, набор II ${t.set2}`+(t.asc?`; асцендант ${t.asc}`:""):"класс не выбран","tree");
  row("Камни",lines?plural(lines,"сетап","сетапа","сетапов"):"пусто","gems");

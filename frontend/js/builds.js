@@ -6,20 +6,20 @@ function setTab(t){S.tab=t;$$("#subnav button").forEach(x=>x.classList.toggle("o
 $$(".nv").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $$("#subnav button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $("#toggleSide").onclick=()=>$("#side").classList.toggle("on");
-$("#toggleAgent").onclick=()=>$("#agent").classList.toggle("on");
+
 
 // ---------- Сайдбар: билды по группам ----------
-function renderSide(){renderGuideChoices();const box=$("#groups");box.textContent="";
+function renderSide(){renderGuideChoices();updateChatHeader();const box=$("#groups");box.textContent="";
  GROUPS.forEach(([key,title])=>{const g=el("div","","grp");g.append(el("h3",title));
-  if(key==="creators"){g.append(el("small","Появится позже"));box.append(g);return}
-  S.builds.forEach((b,i)=>{if(b.group!==key)return;
+  if(key==="creators")return;
+  S.builds.forEach((b,i)=>{if(b.group!==key||!String(b.name||"").toLowerCase().includes($("#buildFilter").value.trim().toLowerCase()))return;
    const row=el("div","","bl");const n=el("button",b.name||"Без названия","name"+(i===S.cur?" on":""));
    n.onclick=()=>{S.cur=i;setView("build");setTab(S.tab);renderAll();save()};
    const x=el("button",sureId===b.id?"Удалить?":"×","x");x.title="Удалить билд";
    x.onclick=()=>{if(sureId!==b.id){sureId=b.id;renderSide();return}deleteBuild(i)};
    row.append(n,x);g.append(row)});
-  if(!g.querySelector(".bl"))g.append(el("small","пусто"));
-  box.append(g)})}
+  if(!g.querySelector(".bl"))return;
+  box.append(g)});if(!box.childElementCount)box.append(el("small","Билды не найдены"))}
 function deleteBuild(i){S.builds.splice(i,1);if(!S.builds.length)S.builds.push(blank("Мой билд"));
  if(i<S.cur)S.cur--;S.cur=Math.min(Math.max(0,S.cur),S.builds.length-1);sureId=null;save();renderAll()}
 function addBuild(b){S.builds.push(b);S.cur=S.builds.length-1;sureId=null;setView("build");setTab("overview");renderAll();save()}
@@ -62,7 +62,7 @@ function renderOverview(){const b=B();
  const t=countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws);
  renderSumChips(b,items,lines,t);renderBonuses(b);renderCover(b);
  $("#delBuild").textContent=sureId===b.id?"Точно удалить?":"Удалить билд"}
-$("#name").oninput=e=>{B().name=e.target.value;save();renderSide()};
+$("#name").oninput=e=>{B().name=e.target.value;$("#cTitle").textContent=B().name||"Билд";save();renderSide()};
 $("#lvl").oninput=e=>{B().level=+e.target.value||undefined;save();renderCover(B())};
 $("#link").oninput=e=>{B().link=e.target.value;save()};
 $("#group").onchange=e=>{B().group=e.target.value;save();renderSide()};

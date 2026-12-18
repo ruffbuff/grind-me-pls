@@ -15,7 +15,11 @@ const assert=require("node:assert/strict");
   console.log("QA ready");
  });
  const extended=process.argv.includes("--extended");
- const prompts=extended?[
+ const prompts=process.argv.includes("--chat")?[
+  "Помоги составить короткий пост для друзей по итогам фарма. 12 забегов по 43 сферы выручки, затраты на каждый 8, разовые расходы 17. Посчитай чистую прибыль через arithmetic.",
+  "Объясни новичку разницу между средним уроном удара и DPS, посчитай для удара 100, 2 ударов в секунду, 20% крита и 50% бонуса.",
+  "Проверь, применим ли прошлый результат оптимизатора к моему персонажу после изменения уровня."
+ ]:extended?[
   "Сколько DPS у моего Ice Nova на обычном боссе Boss при уровне камней 14 в текущем билде? Назови ещё здоровье, дух и холод.",
   "Сравни для текущего Ice Nova, камни уровня 14, обычного врага None и вершинного босса Pinnacle. Чем отличается DPS? Укажи оба числа.",
   "Посчитай DPS исходного XML PoB, не текущего билда. Что делать, если XML нет?",
@@ -36,7 +40,7 @@ const assert=require("node:assert/strict");
    const original=runTool,calls=[],b=B(),level=b.level;
    if(b.name!=="QA Witch")throw Error("wrong fixture");
    if(stale)b.level++;
-   runTool=async(name,args)=>{calls.push([name,args]);return ["calculate_pob","get_data_status","get_prices","calc_craft","optimizer_results","calc_dps","build_summary","suggest_tree_nodes"].includes(name)?original(name,args):{error:"QA fixture only"}};
+   runTool=async(name,args)=>{calls.push([name,args]);return ["arithmetic","calculate_pob","get_data_status","get_prices","calc_craft","optimizer_results","calc_dps","build_summary","suggest_tree_nodes"].includes(name)?original(name,args):{error:"QA fixture only"}};
    try{
     const reply=await providers.claude([{role:"user",content:prompt+" Без веб-поиска, не более 3 предложений."}],key,"claude-sonnet-5-5",()=>{});
     return {calls,text:reply.text.slice(0,600),usage:reply.usage};

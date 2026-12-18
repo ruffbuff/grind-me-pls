@@ -102,6 +102,32 @@ if(!desktop){
  }
  await p.setViewportSize({width:1280,height:820});
 }
+if(!desktop){
+ await p.waitForFunction(()=>chatReady);
+ await p.evaluate(async()=>{
+  const check=(v,msg)=>{if(!v)throw Error(msg)};
+  const original=providers.claude;
+  SET.provider="claude";SET.model="qa";KEY="mock";
+  openChat(true);
+  check((await runTool("arithmetic",{initial:3,operations:["*","-"],values:[20,4]})).result===56,"profit");
+  check((await runTool("arithmetic",{initial:3,operations:["/"],values:[0]})).error,"zero");
+  providers.claude=async messages=>{
+   check(messages.at(-1).content==="Привет","unexpected attachment");
+   return {text:"**Привет** <img id=unsafe>",usage:{in:2,out:3}};
+  };
+  fillDraft("Привет");await send();
+  check(thread.messages.length===2&&!$("#unsafe"),"render");
+  const first=thread;
+  $("#newChat").click();
+  providers.claude=()=>new Promise((_,reject)=>chatRequest.signal.addEventListener("abort",()=>reject(Error("abort"))));
+  fillDraft("Проверка");const request=send();$("#send").click();await request;
+  check(!busy&&draft.value==="Проверка"&&!thread.messages.length,"abort");
+  switchThread(first);await chatSaving;await loadChat();
+  check(thread.messages.length===2&&threads.some(t=>t.draft==="Проверка"),"restore");
+  providers.claude=original;openChat(false);
+ });
+ await p.reload();await p.waitForFunction(()=>chatReady&&$("#tClass").options.length>0);
+}
 const result=await p.evaluate(async()=>{
  const check=(v,msg)=>{if(!v)throw Error(msg)};
  for(const view of ['settings','craft','tools','data','build'])setView(view);

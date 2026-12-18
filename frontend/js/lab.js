@@ -199,8 +199,8 @@ $("#labRun").onclick=async()=>{
   show(0);
   $("#labAsk").onclick=()=>{
    if(JSON.stringify(B())!==stamp)return resetLab();
-   lab.close();$("#agent").classList.add("on");
-   $("#q").value=(tree?"Вызови optimizer_results и сравни выбранный путь с альтернативами. ":"")+"Объясни результат PoB, потери защиты и ограничения. Не меняй билд. Данные расчёта\n"+report;$("#q").focus();
+   lab.close();openChat(true);
+   $("#q").value=(tree?"Вызови optimizer_results и сравни выбранный путь с альтернативами. ":"")+"Объясни результат PoB, потери защиты и ограничения. Не меняй билд. Данные расчёта\n"+report;resizeDraft();$("#q").focus();
   };
   $("#labApply").onclick=()=>{
    if(!tree||JSON.stringify(B())!==stamp||GEM_VAR>=0)return resetLab();
