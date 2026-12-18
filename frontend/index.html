@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/compact.css">
 <link rel="stylesheet" href="css/six.css">
-<link rel="stylesheet" href="css/workspace.css"><link rel="stylesheet" href="css/profile.css"><link rel="stylesheet" href="css/studio.css">
+<link rel="stylesheet" href="css/workspace.css"><link rel="stylesheet" href="css/profile.css"><link rel="stylesheet" href="css/studio.css"><link rel="stylesheet" href="css/atlas.css">
 </head><body>
 
 <header class="top">
@@ -71,7 +71,11 @@
    <select id="group"><option value="own">Мои</option><option value="scratch">С нуля</option><option value="foreign">Чужие</option></select>
   </label>
  </details>
- <div class="profileGrid">
+ <div class="atlasBar">
+ <button id="portalImport"><span class="gateArt" aria-hidden="true"></span><span><small>PATH OF BUILDING 2</small><b>Мои сохранения</b></span></button>
+ <button id="gearRing"><span class="orbArt"><b id="gearFraction"></b></span><span><small>ТЕКУЩИЙ КОМПЛЕКТ</small><b>Снаряжение</b></span></button>
+ <button id="askEye"><span class="eyeArt" aria-hidden="true"><i></i></span><span><small>ПОМОЩНИК</small><b>Проверить связку</b></span></button>
+</div><div class="profileGrid">
  <div class="profileMain">
  <div class="card buildPanel">
      <header><h3>Персонаж</h3><button id="realImport">Импорт из PoB</button></header>
@@ -321,7 +325,7 @@
 </div></dialog>
 
 <dialog id="passivesPanel"><div><div class="row"><input id="passiveQuery" type="search" placeholder="Название, свойство или ID узла" aria-label="Поиск узлов"><button id="closePassives">Закрыть</button></div><div id="passiveResults"></div></div></dialog>
-<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><div class="steps"><strong>Персонаж из игры</strong><ol><li>В PoB 2 откройте Import/Export Build и выберите персонажа в Character Import.</li><li>Нажмите Passive Tree and Jewels, затем Items and Skills. Проверьте вещи на вкладке Items и активный набор.</li><li>Сохраните XML или скопируйте код экспорта. Импорт создаст отдельный билд.</li></ol><button id="pickXml">Открыть файл XML</button><input id="xmlFile" type="file" accept=".xml" hidden></div><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><textarea hidden id="guideText" rows="5" placeholder="Текст выбранного варианта гайда (по желанию)" aria-label="Текст гайда"></textarea><div id="plannerOptions" hidden><label>Профиль <select id="plannerProfile"></select></label><label>Камни <select id="plannerStep"></select></label></div><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
+<dialog id="impDlg"><div><h2 id="impTitle">Импорт билда из Path of Building</h2><section id="localFiles" hidden><div class="row"><strong>Сохранения PoB 2</strong><button id="rescanPob">Обновить список</button></div><small id="localMsg" role="status"></small><div id="saveList"></div></section><div class="steps"><strong>Персонаж из игры</strong><ol><li>В PoB 2 откройте Import/Export Build → Authorize with Path of Exile. После входа выберите персонажа в Character Import.</li><li>Нажмите Passive Tree and Jewels, затем Items and Skills. Проверьте вещи на вкладке Items и активный набор.</li><li>Нажмите Ctrl+S в PoB 2 и обновите список сохранений здесь. Также можно выбрать XML или вставить код. Импорт создаст отдельный билд.</li></ol><button id="pickXml">Открыть файл XML</button><input id="xmlFile" type="file" accept=".xml" hidden></div><textarea id="pobCode" rows="4" aria-label="Код Path of Building или ссылка" placeholder="Код Path of Building или ссылка: pobb.in, poe.ninja, maxroll, pob.codes, poe2db, pastebin"></textarea><textarea hidden id="guideText" rows="5" placeholder="Текст выбранного варианта гайда (по желанию)" aria-label="Текст гайда"></textarea><div id="plannerOptions" hidden><label>Профиль <select id="plannerProfile"></select></label><label>Камни <select id="plannerStep"></select></label></div><small id="impStatus"></small><div class="row"><button id="impGo">Импортировать</button><button id="impClose">Отмена</button></div></div></dialog>
 
 <script src="js/core.js"></script>
 <script src="js/builds.js"></script>
@@ -352,5 +356,5 @@
 <script src="js/chat.js"></script>
 <script src="js/profile.js"></script>
 <script src="js/studio.js"></script><script src="js/build-review.js"></script><script src="js/build-draft.js"></script>
-<script src="js/main.js"></script>
+<script src="js/atlas.js"></script><script src="js/main.js"></script>
 </body></html>

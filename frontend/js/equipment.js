@@ -65,13 +65,14 @@ function renderSlots(){const g=$("#slots");g.textContent="";const b=B();if(GEM_V
   const hintItem=!found&&hintName?dbItem({name:hint.name}):null;
   if(found)c.append(pic(found.img));else if(hintItem)c.append(pic(hintItem.img));
   c.append(el("span",it?it.name:(hint&&hint.name?hint.name:"Пусто"),"pname"+(!it&&hint?" hintname":"")));
-  c.onclick=()=>{if(!RO)openPicker(s)};
+  c.onclick=e=>{if(!RO){if(e.shiftKey&&it)askSlot(s,it);else openPicker(s)}};
+  if(it)c.title="Shift + клик — обсудить предмет";
   c.onmouseenter=e=>showSlotTip(s,e.clientX,e.clientY);
   c.onmousemove=e=>positionTip(e.clientX,e.clientY);
   c.onmouseleave=hideTip;
   g.append(c)});
  renderFlaskRow(b,g,RO);
- $("#db").textContent="Уникальные предметы выделены цветом. Можно вставить предмет из игры."}
+ $("#db").textContent="Shift + клик по предмету — обсудить с агентом. Клик — заменить или вставить из игры."}
 let slot="";
 // Подробности слота при наведении: как в игре — название, тип, строки эффектов
 function showSlotTip(s,x,y){const it=GEM_VAR>=0&&B().source!=="pob"?null:B().items[s],hint=curHints()[s];

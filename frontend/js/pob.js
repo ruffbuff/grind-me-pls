@@ -1,7 +1,7 @@
 // ---------- Импорт PoB (Path of Building PoE2): код или ссылка ----------
 // Format reference: PathOfBuilding-PoE2 src/Classes/PassiveSpec.lua (Spec, WeaponSetN, Overrides),
 // ItemsTab (Items/ItemSet/Slot), SkillsTab (Skills/SkillSet/Skill/Gem), BuildSiteTools.lua (share sites).
-function openImport(group){impGroup=group;resetPlanner();$("#guideText").value="";$("#impTitle").textContent=group==="own"?"Свой билд":"Чужой билд";
+function openImport(group){impGroup=group;resetPlanner();$("#localFiles").hidden=true;$("#guideText").value="";$("#impTitle").textContent=group==="own"?"Свой билд":"Чужой билд";
  $("#pobCode").value="";$("#impStatus").textContent="";$("#impDlg").showModal()}
 $("#impClose").onclick=()=>$("#impDlg").close();
 

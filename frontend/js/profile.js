@@ -1,7 +1,7 @@
 // The report describes the original file. Counts below always describe the edited build.
 function renderProfile(b){
  const box=$("#diagnosis"),r=b.importReport,gear=curSlots(b).filter(k=>b.items[k]);
- box.replaceChildren();$("#gameFacts").value=b.gameFacts||"";
+ syncGearRing(gear.length);box.replaceChildren();$("#gameFacts").value=b.gameFacts||"";
  function line(title,detail,tab,ok){
   const btn=el("button","","fact"+(ok?" ok":""));
   btn.append(el("span",title),el("small",detail),el("span","›"));

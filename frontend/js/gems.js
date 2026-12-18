@@ -36,6 +36,7 @@ function renderGems(){const g=$("#gview");g.textContent="";
   x.onclick=()=>{const b=B(),before=b.gems;const apply=v=>{b.gems=v;save();if(B()===b){$("#gems").value=v;renderGems();renderOverview()}};
    apply(lines.filter((_,i)=>i!==idx).join("\n"));undoFlash(`Сетап ${idx+1} удалён`,()=>apply(before))};
   head.append(x)}
+  const ask=el("button","Обсудить","askGem");ask.onclick=()=>askContext("Разбери связку «"+line+"». Проверь совместимость поддержек и объясни слабые места.");head.insertBefore(ask,head.children[1]||null);
   card.append(head);
   const m=el("div","","gmain");
   m.append(gm?pic(gm.icon):el("span","","gicon"));

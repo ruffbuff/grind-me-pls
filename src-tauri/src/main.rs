@@ -378,6 +378,7 @@ async fn img_prefetch(app: tauri::AppHandle, urls: Vec<String>) -> Result<usize,
 }
 
 mod analysis;
+mod local_pob;
 mod trade;
 fn main() {
     let builder = tauri::Builder::default().manage(trade::TradeState::default());
@@ -393,6 +394,7 @@ fn main() {
             fetch_exchange,
             fetch_castles,
             fetch_pob,
+            local_pob::local_pob_list, local_pob::local_pob_read,
             img_prefetch,
             img_cache,
             save_key,
