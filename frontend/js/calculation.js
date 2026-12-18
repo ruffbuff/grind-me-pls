@@ -27,7 +27,7 @@ function pobInput(b,skill=1,level=20){
  const attrs=["str","dex","int"].map(k=>k+'Nodes="'+nodes.filter(id=>t.attr?.[id]===k).join(",")+'"').join(" ");
  const variants=nodes.filter(id=>Number.isInteger(t.variants?.[id])).map(id=>'<VariantOverride nodeId="'+id+'" effectId="'+t.variants[id]+'"/>').join("");
  const spec='<Spec treeVersion="1_0" classInternalId="'+POB_CLASS[c.name]+'" ascendancyInternalId="'+xmlEscape(a?.internalId)+'" nodes="'+nodes.join(",")+'">'+ws+'<Overrides><AttributeOverride '+attrs+'/>'+variants+'</Overrides></Spec>';
- return {xml:'<PathOfBuilding2><Build targetVersion="0_1" className="'+xmlEscape(c.name)+'" level="'+Math.min(100,Math.max(1,+b.level||1))+'" characterLevelAutoMode="false" mainSocketGroup="'+skill+'"/><Tree activeSpec="1">'+spec+'</Tree><Items activeItemSet="1" weaponSet="'+wsOf(b)+'">'+xml.join("")+'<ItemSet id="1" weaponSet="'+wsOf(b)+'">'+slots.join("")+'</ItemSet></Items><Skills activeSkillSet="1"><SkillSet id="1">'+groups+'</SkillSet></Skills></PathOfBuilding2>',missing,items:xml.length};
+ return {xml:hubInput(t)+'<PathOfBuilding2><Build targetVersion="0_1" className="'+xmlEscape(c.name)+'" level="'+Math.min(100,Math.max(1,+b.level||1))+'" characterLevelAutoMode="false" mainSocketGroup="'+skill+'"/><Tree activeSpec="1">'+spec+'</Tree><Items activeItemSet="1" weaponSet="'+wsOf(b)+'">'+xml.join("")+'<ItemSet id="1" weaponSet="'+wsOf(b)+'">'+slots.join("")+'</ItemSet></Items><Skills activeSkillSet="1"><SkillSet id="1">'+groups+'</SkillSet></Skills></PathOfBuilding2>',missing,items:xml.length};
 }
 let engineRun=0;
 function setupCalculation(){
@@ -36,7 +36,7 @@ function setupCalculation(){
  mode.replaceChildren(new Option("Текущий билд","current"));if(b.pobXml){mode.add(new Option("Оригинал PoB","original"));mode.value="original"}
  const lines=(b.gems||"").split("\n").filter(x=>x.trim());skill.replaceChildren(...(lines.length?lines:["Базовая атака"]).map((x,i)=>new Option(x.split("+")[0],i+1)));
  mode.onchange=()=>{const orig=mode.value==="original";skill.disabled=$("#calcLevel").disabled=orig;
- $("#calcHint").textContent=orig?"Исходный XML с экипировкой, уровнями, условиями и навыками автора. Правки в Helper здесь не учитываются.":"Уровень персонажа "+(b.level||"1 (не указан)")+" · комплект "+wsOf(b)+" · качество камней 0%. Используются известные моды, пассивы и стандартные условия PoB. Для полного импорта выберите оригинал PoB.";$("#calcResult").replaceChildren()};
+ $("#calcHint").textContent=orig?"Исходный XML с экипировкой, уровнями, условиями и навыками автора. Правки в Helper здесь не учитываются.":"Уровень персонажа "+(b.level||"1 (не указан)")+" · комплект "+wsOf(b)+" · "+(b.tree.hubManual?"награды из центра":"награды PoB по умолчанию")+" · качество камней 0%. Используются известные моды, пассивы и стандартные условия PoB. Для полного импорта выберите оригинал PoB.";$("#calcResult").replaceChildren()};
  mode.onchange();skill.onchange=$("#calcLevel").onchange=()=>{$("#calcResult").replaceChildren()};
 }
 $("#calcJump").onclick=()=>{S.tool="pob";setView("tools")};
@@ -48,8 +48,10 @@ $("#runCalc").onclick=async()=>{
   const original=$("#calcMode").value==="original",level=Math.min(40,Math.max(1,Math.trunc(+$("#calcLevel").value)||20));
   const input=original?{xml:b.pobXml,missing:[]}:pobInput(b,+$("#calcSkill").value,level);
   const r=await invoke("calculate_pob",{xml:input.xml});if(id!==engineRun||b!==B())return;
+  if(!original&&r.manualHub!==!!b.tree.hubManual)throw Error("Нужен движок 0.9.0");
   box.replaceChildren(el("h3",r.skill+" · уровень "+r.level+" · предметов "+r.items));
   if(!original&&(input.missing.length||r.items<input.items))box.append(el("small","Неполные данные предметов: "+(input.missing.join(", ")||"часть предметов не распознана PoB")));
+  if(r.Spirit===1)box.append(el("small","PoB показывает минимум 1 ед. духа. В игре может быть 0."));
   if(r.skill==="Punch"&&b.gems)box.append(el("small","PoB выбрал базовую атаку. Проверьте основное умение, оружие и уровень камней."));
   for(const [title,fields] of [["Защита",{Life:"Здоровье",Mana:"Мана",EnergyShield:"Энергетический щит",Spirit:"Дух",Armour:"Броня",Evasion:"Уклонение",BlockChance:"Блок %",TotalEHP:"Эффективное здоровье",PhysicalMaximumHitTaken:"Макс. физический удар"}],["Сопротивления и атрибуты",{FireResist:"Огонь %",ColdResist:"Холод %",LightningResist:"Молния %",ChaosResist:"Хаос %",Str:"Сила",Dex:"Ловкость",Int:"Интеллект"}],["Урон",{CombinedDPS:"Суммарный DPS умения",FullDPS:"Full DPS",AverageDamage:"Средний удар",Speed:"Действий в секунду",CritChance:"Крит. шанс %",TotalDPS:"DPS ударов"}]]){
    const group=el("div","","calcGroup");for(const [k,name] of Object.entries(fields))if(Number.isFinite(r[k])){

@@ -1,16 +1,16 @@
 // ---------- Откат действий в дереве ----------
 // Снимки состояния выбора (узлы, наборы оружия, класс, ассенданси). История отдельно для каждого билда.
 let TREE_HIST=[],HIST_BUILD=null;
-function snapTree(){return JSON.stringify({nodes:[...allocSet],attr:B().tree.attr||{},variants:B().tree.variants||{},ws:{...WS},asc:treeAsc,cls:treeCls})}
+function snapTree(){return JSON.stringify({hub:B().tree.hub||{},hubManual:!!B().tree.hubManual,nodes:[...allocSet],attr:B().tree.attr||{},variants:B().tree.variants||{},ws:{...WS},asc:treeAsc,cls:treeCls})}
 function updateUndoBtn(){const b=$("#tUndo");if(b)b.disabled=!TREE_HIST.length}
 function pushHist(){const id=B().id;if(HIST_BUILD!==id){TREE_HIST=[];HIST_BUILD=id}
  TREE_HIST.push(snapTree());if(TREE_HIST.length>300)TREE_HIST.shift();updateUndoBtn()}
 function undoTree(){if(stageLocked())return;if(HIST_BUILD!==B().id||!TREE_HIST.length){flash("Нечего отменять");return}
  const s=JSON.parse(TREE_HIST.pop());const clsChanged=s.cls!==treeCls;
- const b=B();b.tree.attr=s.attr;b.tree.variants=s.variants;b.tree.nodes=s.nodes;b.tree.ws=s.ws;b.tree.asc=s.asc;b.tree.cls=s.cls;save();
+ const b=B();b.tree.hub=s.hub||{};b.tree.hubManual=!!s.hubManual;HOVER_HUB=null;hideTip();b.tree.attr=s.attr;b.tree.variants=s.variants;b.tree.nodes=s.nodes;b.tree.ws=s.ws;b.tree.asc=s.asc;b.tree.cls=s.cls;save();
  renderTree({fit:clsChanged});renderOverview();updateUndoBtn();flash("Отменено")}
 $("#tUndo").onclick=undoTree;
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&S.tab==="tree"&&S.view==="build"&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"")){e.preventDefault();undoTree()}});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==="z"||e.code==="KeyZ")&&!e.shiftKey&&!document.querySelector("dialog[open]")&&S.tab==="tree"&&S.view==="build"&&!document.activeElement?.matches("textarea,input:not([type=checkbox]):not([type=button]),[contenteditable=true]")){e.preventDefault();undoTree()}});
 
 // ---------- Дерево пассивок ----------
 // Геометрия, дуги и раскладка: движок poe2-toolkit/tree-core (MIT, frontend/vendor/tree-core).
@@ -190,30 +190,42 @@ const HUB_R=1620; // центр узла: внешний край рамки к�
 // Углы узлов хаба: группы по секторам 60° (3, 2, 3, 6, 2, 3), плотнее прежнего; 6 узлов уже, чтобы крайние не задевали границы сектора
 const HUB_DEG=[18,30,42,84,96,138,150,162,192.5,199.5,206.5,213.5,220.5,227.5,264,276,318,330,342];
 function hubPos(i){const d=HUB_DEG[i]??(i*360/Math.max(1,HUB.length));const t=d*Math.PI/180;return{x:HUB_R*Math.sin(t),y:-HUB_R*Math.cos(t)}}
+function syncHub(){
+ const t=activeTreeData(),n=Object.keys(t.hub||{}).length,control=$("#hubMode");
+ control.disabled=GEM_VAR>=0;control.checked=!!t.hubManual;
+ $("#hubCount").textContent="Центр "+n;
+}
+$("#hubMode").onchange=e=>{
+ if(stageLocked())return;
+ pushHist();B().tree.hubManual=e.target.checked;syncHub();save();renderOverview();
+ flash(e.target.checked?"PoB использует только выбранные награды центра":"Награды по умолчанию в PoB");
+};
 function hubSize(){return Math.max(16,90*VIEW.scale)}
 function hubHit(x,y){if(!HUB.length||!treeCanvas)return null;const r=hubSize()/2+4;
  for(let i=0;i<HUB.length;i++){const p=CORE.projectPoint(VIEW,hubPos(i));if(Math.hypot(p.x-x,p.y-y)<=r)return i}return null}
-function drawHub(ctx){if(!HUB.length)return;const sel=B().tree.hub||{};const s=hubSize();
+function drawHub(ctx){if(!HUB.length)return;const sel=activeTreeData().hub||{};const s=hubSize();
  HUB.forEach((h,i)=>{const p=CORE.projectPoint(VIEW,hubPos(i));const on=h.id in sel;
   const fr=ATL.map.frame[on?"PSSkillFrameActive":"PSSkillFrame"];
   ctx.beginPath();ctx.arc(p.x,p.y,s*0.6,0,Math.PI*2);ctx.fillStyle="rgba(8,14,20,0.9)";ctx.fill();
+  if(on){ctx.beginPath();ctx.arc(p.x,p.y,s*0.68,0,Math.PI*2);ctx.strokeStyle=COL.gold;ctx.lineWidth=2;ctx.stroke()}
   if(fr){const f=s*1.25,fh=f*fr.frame.h/fr.frame.w;ctx.drawImage(ATL.img.frame,fr.frame.x,fr.frame.y,fr.frame.w,fr.frame.h,p.x-f/2,p.y-fh/2,f,fh)}
-  else{ctx.beginPath();ctx.arc(p.x,p.y,s/2,0,Math.PI*2);ctx.strokeStyle=COL.gold;ctx.lineWidth=2;ctx.stroke()}})}function showHubTip(i,x,y){const h=HUB[i];const sel=(B().tree.hub||{})[h.id];
+  else{ctx.beginPath();ctx.arc(p.x,p.y,s/2,0,Math.PI*2);ctx.strokeStyle=COL.gold;ctx.lineWidth=2;ctx.stroke()}})}function showHubTip(i,x,y){const h=HUB[i];const sel=(activeTreeData().hub||{})[h.id];
  if(!TIP){TIP=el("div","","tip");TIP.hidden=true;document.body.append(TIP)}
  TIP.className="tip poe gtip";
  const tip=gameTip({kind:"node",node:{name:h.name,stats:h.options.flat(),isNotable:true}});
  if(tip)renderTT(TIP,tip);else{TIP.textContent="";TIP.append(el("div",h.name,"tn"))}
+ if(sel!==undefined)TIP.append(el("small",h.options[sel]?.join(" · ")||""));
  if(h.note)TIP.append(el("small",h.note));
  const st=sel===undefined?"Клик — выбрать":(h.choice?`Выбран вариант ${sel+1}. Клик — другой, ещё клик — снять`:"Выбран. Клик — снять");
  TIP.append(el("div",st,"ts"));
- TIP.hidden=false;positionTip(x,y)}function toggleHub(i){const b=B(),h=HUB[i];b.tree.hub=b.tree.hub||{};const cur=b.tree.hub[h.id];
+ TIP.hidden=false;positionTip(x,y)}function toggleHub(i){if(!HUB[i]||stageLocked())return;pushHist();const b=B(),h=HUB[i];b.tree.hub=b.tree.hub||{};const cur=b.tree.hub[h.id];
  if(cur===undefined)b.tree.hub[h.id]=0;
  else if(h.choice&&cur+1<h.options.length)b.tree.hub[h.id]=cur+1;
  else delete b.tree.hub[h.id];
- save();queueDraw();showHubTip(i,lastPointer.x,lastPointer.y)}
+ save();syncHub();renderOverview();queueDraw();showHubTip(i,lastPointer.x,lastPointer.y)}
 let lastPointer={x:0,y:0};
-function setupTreeInput(){const cv=treeCanvas;
- cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,moved:false}});
+function setupTreeInput(){const cv=treeCanvas;cv.tabIndex=0;
+ cv.addEventListener("pointerdown",e=>{cv.focus({preventScroll:true});drag={x:e.clientX,y:e.clientY,moved:false}});
  cv.addEventListener("pointermove",e=>{
   lastPointer={x:e.clientX,y:e.clientY};
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
@@ -249,7 +261,7 @@ function renderBudget(c){const box=$("#tBudget");if(!box)return;box.textContent=
  seg(0,"Осн.",c.base,basicLim,"#c9a24a");seg(1,"I",c.set1,setLim,"#e0692c");seg(2,"II",c.set2,setLim,"#4aa3ff");
  const a=el("div","","bSeg bInfo");a.style.setProperty("--c","#b07ce8");a.append(el("span","Асц.","bLbl"),el("b",`${c.asc} / 8`));box.append(a)}
 function renderTree(opts={}){if(!TREE){$("#treeNote").textContent="Дерево ещё не загружено.";return}
- const b=B();if(b.tree.cls==null||!TREE.starts[b.tree.cls])b.tree.cls=TREE.classes[0].id;
+ const b=B();syncHub();if(b.tree.cls==null||!TREE.starts[b.tree.cls])b.tree.cls=TREE.classes[0].id;
  stageSwitch($("#treeStage"),()=>renderTree());
  const V=(b.variants||[])[GEM_VAR];const src=GEM_VAR>=0&&V?{nodes:V.nodes||[],ws:V.ws||{},cls:V.cls,asc:V.asc}:{nodes:b.tree.nodes,ws:b.tree.ws,cls:b.tree.cls,asc:b.tree.asc};
  treeCls=src.cls??b.tree.cls;treeAsc=src.asc||"";
@@ -297,5 +309,5 @@ $("#tAsc").onchange=e=>{if(stageLocked())return;pushHist();
  treeAsc=e.target.value;buildView();
  for(const id of [...allocSet])if(TREE.nodes[id]?.a&&TREE.nodes[id].a!==treeAsc){allocSet.delete(id);delete WS[id]}
  const af=ascStartId();if(af)allocSet.add(af);commitTree();if(af)fitTo(af,4000)};
-$("#tReset").onclick=()=>{if(stageLocked())return;pushHist();WS={};allocSet=new Set([startId()]);const af=ascStartId();if(af)allocSet.add(af);commitTree()};
+$("#tReset").onclick=()=>{if(stageLocked())return;pushHist();B().tree.hub={};syncHub();hideTip();WS={};allocSet=new Set([startId()]);const af=ascStartId();if(af)allocSet.add(af);commitTree()};
 $("#tTotal").oninput=e=>{if(stageLocked())return;B().tree.total=Math.max(0,+e.target.value||0);save();renderBudget(countTree([...allocSet],treeCls,treeAsc,WS))};

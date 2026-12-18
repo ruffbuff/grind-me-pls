@@ -54,3 +54,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #upgradeLab #labExplain{margin:5px 0}
 #upgradeLab #labRun{margin:5px 0}
 #upgradeLab #labStatus{font-size:12px}
+
+.calcTrace{margin-top:8px;border-top:1px solid var(--line);padding-top:6px;white-space:normal;font-size:12px}
+.calcTrace summary{color:var(--gold);cursor:pointer;padding:3px}
+.calcTrace pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:34vh;overflow:auto;background:var(--bg);padding:8px}
+.staleCalc{color:var(--warn)}

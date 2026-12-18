@@ -4,12 +4,14 @@ let AKNOW="";
 const AK_FILES=["patch-1.0c.md","currency-farming.md","meta-chance-orbs.md","crafting-fracturing.md"];
 async function loadAgentKnowledge(){const parts=await Promise.all(AK_FILES.map(f=>fetch("agent-knowledge/"+f).then(r=>r.ok?r.text():"").catch(()=>"")));AKNOW=parts.filter(Boolean).join("\n\n")}
 function system(){return `Ты помощник по Path of Exile 2 внутри приложения PoE2 Helper. Общайся естественно и по-человечески. На приветствие и простые реплики отвечай коротко, без пересказа чего-либо о билдах и приложении.
-Про механики (что именно даёт атрибут, как работает эффект) не утверждай без проверки: ищи через web_search или прямо скажи, что не проверял. Для советов (куда вложить очки, что усилит билд, какой буст дать) сначала посмотри билд: build_summary, затем suggest_tree_nodes с нужной целью. Объясни выбор простыми словами: что даёт узел, почему подходит к этому билду и заметкам. Не выдумывай узлы, которых нет в результатах. Данные открытого билда приходят в сообщении отдельным блоком, только когда пользователь спрашивает о своём билде. Тогда опирайся на него. Без такого запроса о билде не упоминай.
+Про механики (что именно даёт атрибут, как работает эффект) не утверждай без проверки: ищи через web_search или прямо скажи, что не проверял. Для совета по очкам проверь build_summary и optimizer_results. Если расчёта нет, suggest_tree_nodes даёт лишь подбор по тексту, предложи проверку через оптимизатор. Объясни выбор простыми словами: что даёт узел, почему подходит к этому билду и заметкам. Не выдумывай узлы, которых нет в результатах. Данные открытого билда приходят в сообщении отдельным блоком, только когда пользователь спрашивает о своём билде. Тогда опирайся на него. Без такого запроса о билде не упоминай.
+Для DPS персонажа и сравнения противников используй calculate_pob. Не подставляй выдуманные уровни, умения и цели, уточни недостающие параметры. Для original бери условия XML. Для current назови цель и уровень камней, отметь качество 0%. calc_dps только для задач с заданным ударом, скоростью и критом. Шанс крафта бери из calc_craft, укажи допущение и не обещай успех. Для текущих цен вызывай get_prices, укажи лигу, источник, время, единицу и направление курса. Не подменяй результат прошлым ответом. При сравнении маршрутов не называй узел бесполезным, если выбранный атрибут не задан или не проверены требования экипировки. Сравни только измеренные характеристики. Для переменных данных укажи время снимка. При обсуждении уже рассчитанного пути сначала optimizer_results, не выдавай suggest_tree_nodes за измеренный прирост.
 Для точных чисел (урон, цены, шансы, очки) вызывай инструменты, не считай в уме. Факты о патчах и модах ищи в вебе: сначала официальные патчноуты, затем вики. Если данные устарели или их нет, так и скажи. Не предлагай ботов и автоматизацию торговли.
-Данные игры в приложении: патч ${TREE_VER?TREE_VER.patch:"неизвестен"}, лига ${league()}. Сегодня ${new Date().toLocaleDateString("ru")}.
+Локальная версия дерева (не обязательно текущий патч игры) ${TREE_VER?TREE_VER.patch:"неизвестен"}, лига ${league()}. Сегодня ${new Date().toLocaleDateString("ru")}.
 Отвечай на языке пользователя простым текстом без Markdown. Названия предметов и умений оставляй на английском.${AKNOW?"\n\nБаза знаний приложения (сводки, не исчерпывающие; для важного проверь через инструменты или web_search):\n"+AKNOW:""}`}
 function vis2(id,asc){const n=TREE.nodes[id];return !!n&&(!n.a||n.a===asc)}
 const TOOLS=[
+ {name:"calculate_pob",description:"Точный расчёт движка PoB. Для current передай skill (название основной связки), gem_level (1–40), target (None обычный, Boss босс, Pinnacle вершинный). Для original передай только source, используются условия XML без правок. При ошибке не подменяй результат оценкой.",params:{source:{type:"string",enum:["current","original"]},skill:{type:"string"},gem_level:{type:"integer"},target:{type:"string",enum:["None","Boss","Pinnacle"]}},required:["source"],run:agentPoB},
  {name:"optimizer_results",description:"Проверенный расчёт PoB для текущего билда. При обсуждении результатов оптимизатора сначала вызови этот инструмент. Сравни цель, затраты очков и защиту. excluded входит в checked, flat означает нет роста цели. branches содержит пути, sharedNodes перечисляет общие узлы, points — число уникальных новых узлов. Прирост рассчитан PoB для набора целиком. Не суммируй эффекты веток. Если truncated или checked меньше available, поиск неполный. Иначе проверен весь сформированный набор кратчайших путей и их комбинаций. alternatives — только примеры. Не называй лучший из них глобальным оптимумом. Если результата нет, не придумывай цифры.",params:{},required:[],run:()=>currentRoutes()},
  {name:"character_bonuses",description:"Распознанные безусловные прибавки от вещей и пассивов активного комплекта. Это не итоговые характеристики персонажа. fire, cold, lightning, chaos — проценты сопротивлений.",params:{},required:[],run:()=>characterBonuses(B())},
  {name:"search_items",description:"Поиск предмета в локальной базе RePoE (название на английском). До 10 совпадений.",params:{query:{type:"string"}},required:["query"],
@@ -28,7 +30,7 @@ const TOOLS=[
    return Object.entries(TREE.nodes).filter(([id,n])=>CORE.isUnlocked(DATAX.nodes[id],accessible)&&(!n.a||n.a===b.tree.asc)&&n.n.toLowerCase().includes(q)).slice(0,10)
     .map(([id,n])=>({id,name:n.n,kind:n.k,stats:n.st,allocated:b.tree.nodes.includes(id)}))}},
  {name:"get_prices",description:"Цены валют за текущую лигу (официальная биржа GGG за последний час или poe.ninja, по настройке), price и volume в валюте биржи primary, price_in_display_currency в выбранной в интерфейсе display_currency. query необязателен.",params:{query:{type:"string"}},required:[],
-  run:async({query})=>{const d=await loadPrices(false),base=selectedPriceBase(d);return{league:d.league,hour_utc:d.hour?new Date(d.hour).toISOString():undefined,display_currency:base?.name||d.primary,source:d.src==="ggg"?"GGG currency exchange, last hour":"poe.ninja",primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,price_in_display_currency:l.price/(base?.price||1),volume:Math.round(l.volume)}))}}},
+  run:async({query})=>{const d=await loadPrices(false),base=selectedPriceBase(d);if(d.league!==league()||!d.at||Date.now()-d.at>3600000||d.hour&&Date.now()-d.hour>10800000)return{error:"Данные биржи устарели либо лига изменилась"};return{retrieved_utc:new Date(d.at).toISOString(),league:d.league,hour_utc:d.hour?new Date(d.hour).toISOString():undefined,display_currency:base?.name||d.primary,source:d.src==="ggg"?"GGG currency exchange, last hour":"poe.ninja",primary:d.primary,items:d.lines.filter(l=>!query||l.name.toLowerCase().includes(String(query).toLowerCase())).slice(0,15).map(l=>({name:l.name,price:l.price,price_in_display_currency:l.price/(base?.price||1),volume:Math.round(l.volume)}))}}},
  {name:"search_mods",description:"Семейства модов, которые могут выпасть на основе при данном уровне предмета: лучший доступный тир, число тиров. Настоящие веса модов PoE2 скрыты, поэтому точных шансов нет: estimate_pct — грубая оценка при равных весах семейств. gen: prefix или suffix, необязательно.",params:{base:{type:"string"},ilvl:{type:"number"},gen:{type:"string"}},required:["base","ilvl"],
   run:({base,ilvl,gen})=>{const b=baseByName(base)||BASES.find(x=>x.name.toLowerCase().includes(String(base).toLowerCase()));if(!b)return{error:"база не найдена"};
    if(!MODS.length)return{error:"моды ещё не загружены"};
@@ -38,7 +40,7 @@ const TOOLS=[
  {name:"parse_item",description:"Разбор текста предмета, скопированного в игре (Ctrl+C): редкость, основа, уровень, моды.",params:{text:{type:"string"}},required:["text"],run:({text})=>parseItem(text)},
   {name:"build_summary",description:"Сводка открытого билда: название, класс, ассенданси, очки, узлы, камни, снаряжение, заметки. Вызывай, когда нужен полный обзор билда.",params:{},required:[],
   run:()=>{const b=B();const st=TREE?TREE.starts[b.tree.cls]:null;const counts=TREE?countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws):null;
-   return{name:b.name,recognized_bonuses:characterBonuses(b),viewed_stage:agentStage(b),guide:guideContext(b),level:b.level||null,class:TREE?.classes.find(c=>c.id===b.tree.cls)?.name||"",ascendancy:b.tree.asc||"нет",
+   return{name:b.name,centre:hubContext(b.tree),recognized_bonuses:characterBonuses(b),viewed_stage:agentStage(b),guide:guideContext(b),level:b.level||null,class:TREE?.classes.find(c=>c.id===b.tree.cls)?.name||"",ascendancy:b.tree.asc||"нет",
     points_total:b.tree.total??null,points_total_note:b.tree.total==null?"не задано (в файле Build Planner нет общего числа очков)":undefined,points_spent:counts?counts.base:null,asc_points_spent:counts?counts.asc:null,
     gems:(b.gems||"").split("\n").filter(l=>l.trim()),
     equipment:Object.entries(b.items).map(([s,it])=>({slot:s,item:it.name})),
@@ -58,13 +60,35 @@ const TOOLS=[
    return{focus,points_left:b.tree.total?Math.max(0,b.tree.total-(countTree(b.tree.nodes,b.tree.cls,b.tree.asc,b.tree.ws)?.base||0)):"не задано",
     candidates:scored,note:scored.length?"Выбирай из кандидатов, объясни почему; не выдумывай узлы, которых нет в списке.":"Подходящих узлов рядом нет: уточни цель или проверь ветку."}}},
  {name:"get_data_status",description:"Версии и время загрузки данных: база RePoE, дерево, цены.",params:{},required:[],
-  run:()=>{let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}return{repoe:MAN.repoe||null,tree:TREE_VER?{patch:TREE_VER.patch,built:TREE_VER.built}:null,prices_at:pr?new Date(pr.at).toISOString():null,items:DB.length,gems:GEMS.length}}},
+  run:()=>{let pr=null;try{pr=JSON.parse(localStorage.getItem("poe2h_prices")||"null")}catch(e){}return{repoe:MAN.repoe||null,tree:TREE_VER?{patch:TREE_VER.patch,built:TREE_VER.built}:null,prices_at:pr?.league===league()&&pr?.src===priceSrc()?new Date(pr.at).toISOString():null,items:DB.length,gems:GEMS.length}}},
  {name:"calc_dps",description:"DPS по формуле приложения: удар × скорость × (1 + шанс крита × бонус крит. урона).",params:{hit:{type:"number"},aps:{type:"number"},crit_chance_pct:{type:"number"},crit_bonus_pct:{type:"number"}},required:["hit","aps","crit_chance_pct","crit_bonus_pct"],
-  run:a=>![a.hit,a.aps,a.crit_chance_pct,a.crit_bonus_pct].every(v=>Number.isFinite(v)&&v>=0)||a.crit_chance_pct>100?{error:"Проверьте значения DPS и шанс крита от 0 до 100"}:({dps:Math.round(a.hit*a.aps*(1+Math.min(a.crit_chance_pct,100)/100*a.crit_bonus_pct/100))})},
+  run:a=>simpleDps(a.hit,a.aps,a.crit_chance_pct,a.crit_bonus_pct)},
  {name:"calc_craft",description:"Ожидаемое число попыток крафта по шансу за попытку (%) и числу попыток по карману.",params:{chance_pct:{type:"number"},attempts:{type:"number"}},required:["chance_pct","attempts"],
-  run:a=>{if(!Number.isFinite(a.chance_pct)||a.chance_pct<=0||a.chance_pct>100||!Number.isSafeInteger(a.attempts)||a.attempts<1)return{error:"Нужен шанс от 0 (не включая) до 100% и целое число попыток от 1"};const p=a.chance_pct/100;return p>0?{expected_attempts:+(1/p).toFixed(1),chance_to_succeed_pct:+((1-(1-p)**a.attempts)*100).toFixed(0)}:{error:"chance_pct must be > 0"}}}
+  run:craftProbability}
 ];
-async function runTool(name,input){const t=TOOLS.find(x=>x.name===name);if(!t)return{error:"unknown tool "+name};try{return await t.run(input||{})}catch(e){return{error:e.message}}}
+let calculationTrace=null;
+async function runTool(name,input){
+ const t=TOOLS.find(x=>x.name===name);if(!t)return{error:"unknown tool "+name};
+ const trace=calculationTrace;
+ let result;
+ try{result=await t.run(input||{})}catch(e){result={error:e.message||String(e)}}
+ if(trace&&["calculate_pob","calc_craft","calc_dps","optimizer_results","get_prices","get_data_status"].includes(name)){
+  trace.push({name,input,result});
+ }
+ return result;
+}
+function showCalculationTrace(container,trace){
+ if(!trace?.length)return;
+ const details=el("details","","calcTrace");
+ details.append(el("summary","Проверить расчёты и источники · "+trace.length));
+ for(const {name,input,result} of trace){
+  const title={calculate_pob:"Path of Building",calc_craft:"Вероятность крафта",calc_dps:"Формула DPS",optimizer_results:"Оптимизатор",get_prices:"Биржа",get_data_status:"Версии данных"}[name];
+  const row=el("details");
+  row.append(el("summary",title+(result?.error?" · ошибка":"")),el("pre",JSON.stringify({input,result},null,2)));
+  details.append(row);
+ }
+ container.append(details);
+}
 function say(text,cls="",links=[]){const d=document.createElement("div");d.className="msg "+cls;d.textContent=text;
  new Map(links.map(l=>[l.url,l.title])).forEach((title,url)=>{if(!/^https?:/.test(url))return;const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.textContent=title||url;d.append(a)});
  $("#log").append(d);d.scrollIntoView({block:"nearest"});return d}
@@ -170,15 +194,18 @@ async function send(){const q=$("#q").value.trim();if(!q||busy)return;
  const target=S.builds.find(b=>b!==B()&&b.id===$("#compareGuide").value);
  const content=target?comparisonPrompt(q,B(),target):wantBuild?`${q}\n\n[Открытый билд пользователя, JSON]\n${JSON.stringify(buildContext(B()))}`:q;
  const msg={role:"user",content};
+ const stamp=JSON.stringify(B()),activeLeague=league();calculationTrace=[];
  busy=true;$("#send").disabled=true;say(q,"me");$("#q").value="";const wait=say("Думаю…");
  try{const r=await providers[SET.provider]([...history,msg],KEY,SET.model,n=>{wait.textContent="Думаю… ("+n+")"});
-  wait.remove();say(r.text||"Пустой ответ. Попробуйте переформулировать.","",r.links);
+  wait.remove();const answer=say(r.text||"Пустой ответ. Попробуйте переформулировать.","",r.links);
+  if(stamp!==JSON.stringify(B())||activeLeague!==league())answer.prepend(el("p","Во время ответа изменился билд или лига. Перепроверьте расчёт.","staleCalc"));
+  showCalculationTrace(answer,calculationTrace);
   usage.in+=r.usage.in;usage.out+=r.usage.out;
   $("#log").append(el("div",`Токены за ответ: вход ${r.usage.in}${r.usage.cached?` (из кэша ${r.usage.cached})`:""}, выход ${r.usage.out}`,"tok"));
   $("#usage").textContent=`За сессию: вход ${usage.in}, выход ${usage.out}`;
   // В истории только реплики, без JSON билда: контекст не раздувается
   if(r.text){history.push({role:"user",content:q},{role:"assistant",content:r.text});saveChat()}}
  catch(e){wait.textContent="Запрос не прошёл: "+e.message+". Проверьте ключ, модель и сеть.";$("#q").value=q}
- busy=false;$("#send").disabled=false}
+ calculationTrace=null;busy=false;$("#send").disabled=false}
 $("#send").onclick=send;
 $("#q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};

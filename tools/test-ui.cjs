@@ -48,6 +48,31 @@ if(!desktop){
   check(!combinePaths(singles,2,2).some(p=>routeKey(p)==='1,2,3'),'budget excludes fork');
   check(combinePaths(singles,3,3,()=>false).length===singles.length,'reject invalid connections');
   check(combinePaths(singles,3,3,()=>true,6).truncated,'explicit cap');
+  addBuild(blank("Hub QA"));setTab("tree");
+  check(HUB.length===19,"hub loaded");
+  for(let i=0;i<HUB.length;i++){
+   const h=HUB[i];
+   toggleHub(i);check(B().tree.hub[h.id]===0,"select "+h.id);
+   $("#tUndo").click();check(!(h.id in (B().tree.hub||{})),"fresh undo "+h.id);
+   if(h.choice){
+    toggleHub(i);toggleHub(i);undoTree();check(B().tree.hub[h.id]===0,"undo choice "+h.id);
+    undoTree();
+   }
+  }
+  toggleHub(0);$("#tReset").click();check(!Object.keys(B().tree.hub||{}).length,"reset hub");
+  undoTree();check(B().tree.hub.vorana===0,"undo reset");
+  $("#tUndo").focus();document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true}));check(!Object.keys(B().tree.hub||{}).length,"Ctrl+Z "+[S.tab,S.view,document.activeElement.id,document.querySelector("dialog[open]")?.id,TREE_HIST.length]);
+  check(simpleDps(127.5,2.25,17.5,65).dps===319.50703125,"fractional DPS");
+  check(simpleDps(100,2,101,50).error,"crit bounds");
+  check(craftProbability({chance_pct:0.1,attempts:7}).attempts_for_95_pct===2995,"rare craft");
+  check(craftProbability({chance_pct:100,attempts:1}).chance_to_succeed_pct===100,"certain craft");
+  check(craftProbability({chance_pct:20,attempts:2.5}).error,"integer attempts");
+  const record=el('div');
+  calculationTrace=[];
+  await runTool('calc_dps',{hit:127.5,aps:2.25,crit_chance_pct:17.5,crit_bonus_pct:65});
+  await runTool('build_summary',{});
+  showCalculationTrace(record,calculationTrace);calculationTrace=null;
+  check(record.querySelectorAll('pre').length===1&&record.textContent.includes('319.50703125'),'exact trace without build context');
   const summary=marketSummary({prices:[{currency:'divine',amount:99},{currency:'chaos',amount:3},{currency:'chaos',amount:1}]});
   check(summary.median===2&&summary.currency==='chaos'&&!marketSummary({prices:[]}),"currency isolation");
   check(pickItems(['Flask','Charm'].map(item_class=>({item_class,name:item_class,visual_identity:{dds_file:'x'}})),true).length===2,'flask and charm catalogue');
@@ -101,7 +126,7 @@ const result=await p.evaluate(async()=>{
  GEM_VAR=-1;setTab("gems");check(!$("#gems").readOnly,"unlock gems");
  const gem=(await runTool("search_gems",{query:"Ice Nova"}))[0];check(gem.description&&gem.tags.length,"gem details");
  check((await runTool("calc_craft",{chance_pct:20,attempts:-1})).error,"negative attempts");
- check((await runTool("calc_craft",{chance_pct:20,attempts:3})).chance_to_succeed_pct===49,"craft chance");
+ check((await runTool("calc_craft",{chance_pct:20,attempts:3})).chance_to_succeed_pct.toFixed(1)==="48.8","craft chance");
  check((await runTool("calc_dps",{hit:100,aps:2,crit_chance_pct:20,crit_bonus_pct:50})).dps===220,"DPS");
  check((await runTool("suggest_tree_nodes",{focus:"cold"})).candidates,"node suggestions");
  setTab("tree");

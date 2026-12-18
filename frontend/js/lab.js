@@ -32,7 +32,7 @@ let labSeq=0,baseCache=null;
 function resetLab(){
  labSeq++;$("#cheaper").hidden=true;$("#branchDetails").hidden=true;$("#routeProgress").hidden=$("#routeChoice").hidden=true;$("#labCanvas").hidden=$("#labActions").hidden=$("#labStop").hidden=true;
  $("#labRun").disabled=false;$("#labStatus").textContent="";
- $("#labExplain").textContent="Текущий билд · уровень "+(B().level||1)+" · комплект "+wsOf(B())+" · качество камней 0%. Исходный XML PoB не используется. Расчёт учитывает только распознанные эффекты.";
+ $("#labExplain").textContent="Текущий билд · уровень "+(B().level||1)+" · комплект "+wsOf(B())+" · "+(B().tree.hubManual?"награды центра":"награды PoB")+" · качество камней 0%. Исходный XML PoB не используется. Расчёт учитывает только распознанные эффекты.";
  $("#labTree").hidden=$("#labType").value!=="tree";$("#labGear").hidden=!$("#labTree").hidden;
 }
 lab.oninput=e=>{if(e.target.id!=="routePick"){routeReport=null;resetLab()}};lab.onclose=resetLab;
@@ -114,17 +114,17 @@ $("#labRun").onclick=async()=>{
  async function calc(copy,paths){
   check();const input=pobInput(copy,skill,level);
   if(input.missing.length)throw Error("Неполные данные предметов · "+input.missing.join(", "));
-  let xml=input.xml.replace("</PathOfBuilding2>",'<Config activeConfigSet="1"><ConfigSet id="1"><Input name="enemyIsBoss" string="'+target+'"/></ConfigSet></Config></PathOfBuilding2>');
+  let xml=withTarget(input.xml,target);
   if(paths&&attr){
    const ids=routeAttr([...new Set(paths.flat())],attr);
    if(ids.length)xml=xml.replace(attr+'Nodes="',attr+'Nodes="'+ids.join(",")+',');
   }
   const payload=paths?"ROUTES "+paths.map(p=>p.join()).join(";")+"\n"+xml:xml;
   const raw=await invoke("calculate_pob",{xml:payload});check();
-  if(paths&&(!Array.isArray(raw)||raw.length!==paths.length))throw Error("Для поиска нужна папка engine из версии 0.8.0.");
+  if(paths&&(!Array.isArray(raw)||raw.length!==paths.length))throw Error("Для поиска нужна папка engine из версии 0.9.0.");
   for(const r of paths?raw:[raw]){
   if(paths&&r.invalid)continue;
-  if(r.target!==target||r.items!==input.items||r.unparsed!==0)throw Error("Проверьте папку engine, предметы и моды. PoB не подтвердил все данные.");
+  if(r.manualHub!==!!copy.tree.hubManual||r.target!==target||r.items!==input.items||r.unparsed!==0)throw Error("Проверьте папку engine, предметы и моды. PoB не подтвердил все данные.");
   if((!Number.isFinite(r.CombinedDPS)||r.skill==="Punch"||!r.skill)&&!paths)throw Error("Не удалось подтвердить DPS умения.");
   }
   return raw;

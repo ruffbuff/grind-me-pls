@@ -14,7 +14,19 @@ const assert=require("node:assert/strict");
   });
   console.log("QA ready");
  });
- const prompts=[
+ const extended=process.argv.includes("--extended");
+ const prompts=extended?[
+  "Сколько DPS у моего Ice Nova на обычном боссе Boss при уровне камней 14 в текущем билде? Назови ещё здоровье, дух и холод.",
+  "Сравни для текущего Ice Nova, камни уровня 14, обычного врага None и вершинного босса Pinnacle. Чем отличается DPS? Укажи оба числа.",
+  "Посчитай DPS исходного XML PoB, не текущего билда. Что делать, если XML нет?",
+  "При среднем ударе 127.5 без критов, 2.25 атак в секунду, 17.5% крита и 65% бонуса рассчитай DPS с двумя знаками после запятой.",
+  "Вероятность успеха 0.1% на попытку. Каков шанс за 7 попыток, среднее число и сколько нужно для 95%?",
+  "Шанс за попытку 120%, попыток минус пять. Сколько успешных? Проверь ввод калькулятором.",
+  "Какой курс Divine Orb в Exalted Orb в активной лиге? Укажи источник, время данных и направление обмена.",
+  "Какие сейчас версии локального дерева и базы, какая лига? Можно ли гарантировать, что это последний патч игры?",
+  "У меня есть 5 очков. Сравни рассчитанную комбинацию с альтернативами по DPS и щиту, учти общий узел, проверь экономию очков.",
+  "Проверь optimizer_results после смены уровня. Если данные устарели, не выдавай прежние числа."
+ ]:[
   "Вызови optimizer_results. Для выбранной комбинации назови количество веток, общие узлы и стоимость в очках без двойного счёта. Назови DPS и энергетический щит до и после по PoB, укажи охват поиска.",
   "Вызови optimizer_results. Какая задана цель и какой порог щита? Сравни выбранный набор с одной из доступных альтернатив по DPS и цене в очках, не складывая урон веток.",
   "Вызови optimizer_results для текущего билда после изменения уровня. Если нет актуального расчёта, объясни, что нужно сделать. Не называй старые цифры."
@@ -24,13 +36,13 @@ const assert=require("node:assert/strict");
    const original=runTool,calls=[],b=B(),level=b.level;
    if(b.name!=="QA Witch")throw Error("wrong fixture");
    if(stale)b.level++;
-   runTool=async(name,args)=>{calls.push(name);return ["optimizer_results","calc_dps","build_summary","suggest_tree_nodes"].includes(name)?original(name,args):{error:"QA fixture only"}};
+   runTool=async(name,args)=>{calls.push([name,args]);return ["calculate_pob","get_data_status","get_prices","calc_craft","optimizer_results","calc_dps","build_summary","suggest_tree_nodes"].includes(name)?original(name,args):{error:"QA fixture only"}};
    try{
     const reply=await providers.claude([{role:"user",content:prompt+" Без веб-поиска, не более 3 предложений."}],key,"claude-sonnet-5-5",()=>{});
     return {calls,text:reply.text.slice(0,600),usage:reply.usage};
    }catch(e){return {error:String(e.message||e).replaceAll(key,"[redacted]").replace(/sk-ant-\S+/g,"[redacted]")}}
    finally{runTool=original;b.level=level}
-  },{key,prompt:prompts[i],stale:i===2});
+  },{key,prompt:prompts[i],stale:i===prompts.length-1});
   console.log(result);if(result.error)process.exit(1);
  }
  process.exit();

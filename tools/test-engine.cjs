@@ -33,4 +33,17 @@ assert.deepEqual(fast,exact);
 assert.deepEqual(fast[2],fast[3]);
 assert.equal(fast[2].EnergyShield,10);
 assert.equal(fast[2].CombinedDPS,46.76);
-console.log("PoB standalone, batch, combined branches and node override parity passed");
+const bare=calculate("<!--PHHub:-->"+input);
+const selected=calculate("<!--PHHub:winter_wolf=0,gembloom=0,candlemass=0,ngamahu=0-->"+input);
+assert.equal(bare.manualHub,true);
+assert.equal(selected.Str,bare.Str+5);
+// PoB CalcDefence.doActorLifeManaSpirit clamps the final value to 1, not the base.
+assert.equal(bare.Spirit,1);
+assert.equal(selected.Spirit,30);
+assert.equal(selected.ColdResist,bare.ColdResist+10);
+assert.equal(selected.Life,bare.Life+30);
+const custom=calculate("<!--PHHub:vorana=0,uhtred=0,medved=0-->"+input);
+assert.equal(custom.Spirit,10);
+assert.equal(custom.FireResist,bare.FireResist+5);
+assert(custom.Life>bare.Life);
+console.log("PoB batch parity, manual campaign rewards and extra boons passed");

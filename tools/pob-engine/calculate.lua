@@ -6,9 +6,45 @@ local out=print
 print=function() end
 dofile("HeadlessWrapper.lua")
 assert(build and loadBuildFromXML,"PoB startup failed")
+-- Use PoB's own reward options, including multiline options. Only opt in for Helper projections.
+local rewards={
+ ["Beira"]="winter_wolf",["King In The Mists"]="gembloom",Candlemass="candlemass",
+ Medallion="clan_relics",["Sisters of Garukhan Shrine"]="garukhan_sisters",
+ Ignagduk="gemrot",["Venom Draught"]="venom_draught",Blackjaw="flame_core",
+ ["Silent Hall"]="hinekora",["Tribal Medicine"]="karui_lesson",
+ ["Tawhoa's Test"]="tawhoa",["Tasalio's Test"]="tasalio",["Ngamahu's Test"]="ngamahu",
+ ["Goddess of Justice"]="goddess_justice",["Molten Shrine"]="mysterious_vial",Lythara="gemcrust"
+}
+local manual
+local function applyHub(header)
+ local tab=build.configTab
+ local picks={}
+ for id,n in header:gmatch("([a-z_]+)=(%d+)") do picks[id]=tonumber(n)+1 end
+ for _,quest in ipairs(data.questRewards) do
+  if quest.useConfig~=false then
+   local key="quest"..quest.Description..quest.Area..quest.Info
+   local id=rewards[quest.Info]
+   if quest.Stat then tab.input[key]=picks[id]==1
+   elseif quest.Options then tab.input[key]=quest.Options[picks[id]] or "None" end
+   if id then picks[id]=nil end
+  end
+ end
+ local extra={vorana="+5% to all Elemental Resistances",uhtred="+10 to Spirit",medved="5% increased maximum Life\n5% increased maximum Mana"}
+ local blocks=tab.configSets[tab.activeConfigSetId].customModsList
+ for id,n in pairs(picks) do
+  assert(extra[id] and n==1,"Unknown centre reward")
+  table.insert(blocks,{title=id,text=extra[id],enabled=true})
+ end
+ tab:BuildModList()
+ build.buildFlag=true
+ runCallback("OnFrame")
+end
 local function load(xml)
+ manual=xml:match("^<!%-%-PHHub:([a-z_0-9=,]*)%-%->")
+ if manual then xml=xml:gsub("^<!%-%-PHHub:[a-z_0-9=,]*%-%->","") end
 loadBuildFromXML(xml,"PoE2 Helper")
 runCallback("OnFrame")
+if manual then applyHub(manual) end
 assert(not __mainObject__.promptMsg,__mainObject__.promptMsg or "Invalid build")
 end
 local function snapshot(o)
@@ -19,6 +55,7 @@ for key in ("Life Mana EnergyShield Armour Evasion Strength Str Dex Int Spirit F
 end
 result.items=0
 for _,slot in pairs(build.itemsTab.slots) do if (slot.selItemId or 0)>0 then result.items=result.items+1 end end
+result.manualHub=manual~=nil
 result.target=build.configTab.input.enemyIsBoss
 result.unparsed=0
 for _,slot in pairs(build.itemsTab.slots) do

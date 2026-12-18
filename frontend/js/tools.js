@@ -1,6 +1,6 @@
 // ---------- Инструменты ----------
 function calc(){const v=id=>+$("#"+id).value||0;
-  $("#dpsOut").textContent=Math.round(Math.max(0,v("hit"))*Math.max(0,v("aps"))*(1+Math.max(0,Math.min(v("cc"),100))/100*Math.max(0,v("cb"))/100)).toLocaleString("ru")+" DPS"}
+  const r=simpleDps(v("hit"),v("aps"),v("cc"),v("cb"));$("#dpsOut").textContent=r.error||r.dps.toLocaleString("ru",{maximumFractionDigits:4})+" DPS"}
 $$("#hit,#aps,#cc,#cb").forEach(i=>i.oninput=calc);
 // Two sources. "ggg": the official currency exchange (last full hour, every traded pair) priced in Exalted Orbs
 // through direct pairs or via Divine. "ninja": poe.ninja overview. Both return {at,league,src,primary,lines}.

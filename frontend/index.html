@@ -126,6 +126,7 @@
      <label class="inl">Лимит <input id="tTotal" type="number" min="0" placeholder="123"></label>
      <button id="openPassives">Поиск и свойства</button>
      <button id="tUndo" disabled title="Отменить последнее действие (Ctrl+Z)" aria-label="Отменить">↶</button>
+     <label class="inl" title="Включите, чтобы в текущем билде PoB использовал только выбранные награды центра. Иначе действуют награды по умолчанию."><input type="checkbox" id="hubMode"><span id="hubCount">Центр 0</span></label>
      <button id="tReset">Сброс</button>
      <select id="tPaint" hidden aria-label="Набор оружия для выбора узлов"><option value="0">Выбор: основа</option><option value="1">Выбор: набор оружия 1</option><option value="2">Выбор: набор оружия 2</option></select>
      <div class="budgetBar" id="tBudget"></div>
@@ -317,6 +318,7 @@
 <script src="js/tools.js"></script>
 <script src="js/castles.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/agent-calculations.js"></script>
 <script src="js/agent.js"></script>
 <script src="vendor/fflate.js"></script>
 <script src="js/buildplanner.js"></script>
