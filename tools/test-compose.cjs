@@ -35,11 +35,12 @@ const {chromium}=require("playwright-core"),assert=require("node:assert/strict")
    if(!button||!safe)return {safe,errors:trace.map(x=>x.result?.error),answer:(thread.messages.at(-1)?.content||$(".thinking")?.textContent||"").replaceAll(key,"[redacted]").replace(/sk-ant-\S+/g,"[redacted]").slice(0,350)};
    button.click();const b=B();
    const r=await invoke("calculate_pob",{xml:withTarget(pobInput(b,1,summary.gem_level).xml,"Boss")});
-   return {safe,added:S.builds.length===n+1,repeat:r.CombinedDPS,gear:r.items,unparsed:r.unparsed,summary};
+   return {guideRead:trace.some(x=>x.result?.guide?.key==="ice-nova"),safe,added:S.builds.length===n+1,repeat:r.CombinedDPS,gear:r.items,unparsed:r.unparsed,summary};
   }finally{KEY=original;SET.provider=provider;SET.model=model;providers.claude=claude}
  },{key,live,fixture:{"name":"Ice Nova","class_name":"Witch","ascendancy":"Lich","level":70,"points":75,"asc_points":6,"attribute":"int","weapon":"Wand","links":["Ice Nova + Controlled Destruction + Spell Echo","Frostbolt"],"gem_level":14,"focus":"cold,spell damage,energy shield,cast speed","plan":"test"}});
  console.log(result);assert(result.added&&result.safe&&result.gear>=11&&!result.unparsed);
- assert.equal(result.repeat,result.summary.stats.CombinedDPS);assert(result.repeat>0);
+ assert.equal(result.repeat,result.summary.stats.CombinedDPS);
+ const comparisons=result.summary.review.compared;console.table(comparisons);assert(comparisons.length>=2&&comparisons.filter(x=>x.selected).length===1);assert(result.repeat>=comparisons[0].dps);if(live)assert(result.guideRead);assert(result.repeat>0);
  assert(result.summary.links.includes("\n"));assert.equal(result.summary.points,75);assert.equal(result.summary.asc_points,6);
  process.exit();
 })().catch(e=>{console.error(e.name);process.exit(1)});

@@ -143,7 +143,7 @@ function sending(on){
  $("#send").title=on?"Остановить":"Отправить · Enter";$("#send").setAttribute("aria-label",$("#send").title);
  resizeDraft();
 }
-const activity={compose_build:"Собираю билд и проверяю в PoB",calculate_pob:"Считаю в PoB",optimizer_results:"Сравниваю пути",get_prices:"Проверяю биржу",build_summary:"Читаю билд",calc_dps:"Считаю DPS",calc_craft:"Считаю вероятность"};
+const activity={compose_build:"Сравниваю варианты билда в PoB",calculate_pob:"Считаю в PoB",optimizer_results:"Сравниваю пути",get_prices:"Проверяю биржу",build_summary:"Читаю билд",calc_dps:"Считаю DPS",calc_craft:"Считаю вероятность"};
 async function send(){
  const q=draft.value.trim()||(attachments.length?"Разбери снимок, перечисли видимые данные и уточни, чего не хватает для проверки.":"");if(!q||busy||!chatReady||readingShots)return;
  if(!KEY||!SET.model){saveChat();openChat(false);setView("settings");flash("Выберите модель и укажите ключ. Черновик сохранён.");return}

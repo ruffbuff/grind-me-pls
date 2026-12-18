@@ -7,6 +7,15 @@ const input="<PathOfBuilding2><Build targetVersion=\"0_1\" className=\"Witch\" l
 function calculate(xml){
  return JSON.parse(execFileSync(path.join(cwd,"calc.exe"),[],{cwd,input:xml,encoding:"utf8",timeout:45000}));
 }
+const examples=path.resolve(cwd,"../examples"),fs=require("node:fs");
+if(fs.existsSync(path.join(examples,"Ice-Nova-Reviewed.xml"))){
+ for(const [name,dps,level] of [["Ice-Nova-Lich-QA",436.5675,15],["Ice-Nova-Reviewed",2840.74425,21]]){
+  const r=calculate(fs.readFileSync(path.join(examples,name+".xml"),"utf8"));
+  assert.equal(r.CombinedDPS,dps);assert.equal(r.effectiveLevel,level);assert.equal(r.target,"Boss");
+  assert.equal(r.items,12);assert.equal(r.applied.length,3);assert.equal(r.unparsed,0);
+ }
+ console.log("Both Ice Nova exports and effective levels passed");
+}
 const equipped=calculate(input);
 assert.equal(equipped.skill,"Ice Nova");
 assert.equal(equipped.items,1);

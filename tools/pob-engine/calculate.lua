@@ -49,9 +49,15 @@ assert(not __mainObject__.promptMsg,__mainObject__.promptMsg or "Invalid build")
 end
 local function snapshot(o)
 local result={level=build.characterLevel,skill=build.calcsTab.mainEnv.player.mainSkill.activeEffect.grantedEffect.name}
-for key in ("Life Mana EnergyShield Armour Evasion Strength Str Dex Int Spirit FireResist ColdResist LightningResist ChaosResist FireResistTotal ColdResistTotal LightningResistTotal ChaosResistTotal BlockChance SpellBlockChance TotalEHP PhysicalMaximumHitTaken AverageDamage Speed CritChance TotalDPS CombinedDPS FullDPS LifeRegen ManaRegen MovementSpeedMod"):gmatch("%S+") do
+for key in ("Life Mana EnergyShield Armour Evasion Strength Str Dex Int Spirit FireResist ColdResist LightningResist ChaosResist FireResistTotal ColdResistTotal LightningResistTotal ChaosResistTotal BlockChance SpellBlockChance TotalEHP PhysicalMaximumHitTaken AverageDamage Speed Repeats ManaCost ManaCostPerSecond CritChance TotalDPS CombinedDPS FullDPS LifeRegen ManaRegen MovementSpeedMod"):gmatch("%S+") do
  local v=o[key]
  if type(v)=="number" and math.abs(v)<1e15 then result[key]=v end
+end
+local skill=build.calcsTab.mainEnv.player.mainSkill
+result.effectiveLevel=skill.activeEffect.level
+result.applied={}
+for _,effect in ipairs(skill.effectList or {}) do
+ if effect.grantedEffect.support then table.insert(result.applied,effect.grantedEffect.name) end
 end
 result.items=0
 for _,slot in pairs(build.itemsTab.slots) do if (slot.selItemId or 0)>0 then result.items=result.items+1 end end
@@ -72,6 +78,22 @@ local function calculate(xml)
  return snapshot(assert(build.calcsTab.mainOutput))
 end
 local json=require("dkjson")
+-- Independent whole builds, including gems and gear. Do not mix with path overrides.
+if input:sub(1,7)=="DRAFTS " then
+ local results,pos={},8
+ while pos<=#input do
+  local first,last,len=input:find("(%d+):",pos)
+  assert(first==pos and #results<6 and #len<=7,"Invalid draft header")
+  len=tonumber(len)
+  assert(len>0 and last+len<=#input,"Invalid draft length")
+  local xml=input:sub(last+1,last+len)
+  assert(xml:find("<PathOfBuilding2",1,true),"Invalid draft")
+  results[#results+1]=calculate(xml)
+  pos=last+len+1
+ end
+ out(json.encode(results))
+ return
+end
 -- Same node override interface used in the PoB power report. Each call receives the complete set.
 local routes,base=input:match("^ROUTES ([%d,;]+)\r?\n(.*)$")
 if routes then

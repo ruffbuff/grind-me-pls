@@ -48,7 +48,7 @@ function agentPoB(params){
   if(r.unparsed||!Number.isFinite(r.CombinedDPS))return {error:"PoB не распознал часть модов или DPS",unparsed:r.unparsed};
   return {source,engine:"PoB Community PoE2 0.26.0",tree_patch:TREE_VER?.patch,league:league(),skill:r.skill,level:r.level,target:r.target,
    gem_level:original?"из XML":gem_level,quality:original?"из XML":0,centre:original?"из XML":hubContext(b.tree),
-   stats:routeStats(r),Mana:r.Mana,Spirit:r.Spirit,spirit_floor:r.Spirit===1?"PoB ограничивает итог снизу единицей. Фактическое значение может быть нулевым.":undefined,CritChance:r.CritChance,Speed:r.Speed,
+   stats:routeStats(r),Mana:r.Mana,Spirit:r.Spirit,spirit_floor:r.Spirit===1?"PoB ограничивает итог снизу единицей. Фактическое значение может быть нулевым.":undefined,CritChance:r.CritChance,Speed:r.Speed,applied_supports:r.applied,effective_level:r.effectiveLevel,average_damage:r.AverageDamage,repeats:r.Repeats,mana_cost:r.ManaCost,
    scope:original?"Исходный XML без правок Helper":"Одна выбранная связка, одинаковый уровень всех камней, только распознанные эффекты"};
  };
  const result=agentCalcQueue.then(run);agentCalcQueue=result.catch(()=>{});return result;
